@@ -194,7 +194,7 @@ class DriverNGUX01:
         return float(self.__read_from_dev("VOLT:RANG?"))
 
     def set_current_range(self, range: float) -> bool:
-        """Set measurement current range
+        """Set proagramming current range
         Args:
             range: current range 2, 0.1 or 0.01
         Returns:
@@ -204,6 +204,21 @@ class DriverNGUX01:
         for x in available_ranges:
             if self.__float_eq(range, float(x)):
                 self.__write_to_dev(f"CURR:RANG {x}")
+                return False
+        return True
+
+    def set_current_readback_range(self, range: float) -> bool:
+        """Set measurement current readback range
+            Args:
+                range: current range 2, 0.1, 0.01, 0.001, 0.00001
+            Returns:
+                True when argument is invalid
+        """
+        available_ranges = ["2", "0.1", "0.01", "0.001", "0.00001"]
+        for x in available_ranges:
+            if self.__float_eq(range, float(x)):
+                self.__write_to_dev(f"SENSe:CURRent:RANGe:AUTO OFF")
+                self.__write_to_dev(f"SENSe:CURRent:RANGe {x}")
                 return False
         return True
 

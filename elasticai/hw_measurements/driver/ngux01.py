@@ -194,7 +194,7 @@ class DriverNGUX01:
         return float(self.__read_from_dev("VOLT:RANG?"))
 
     def set_current_range(self, range: float) -> bool:
-        """Set proagramming current range
+        """Set programming current range
         Args:
             range: current range 2, 0.1 or 0.01
         Returns:
@@ -217,7 +217,7 @@ class DriverNGUX01:
         available_ranges = ["2", "0.1", "0.01", "0.001", "0.00001"]
         for x in available_ranges:
             if self.__float_eq(range, float(x)):
-                self.__write_to_dev(f"SENSe:CURRent:RANGe:AUTO OFF")
+                self.__write_to_dev("SENSe:CURRent:RANGe:AUTO OFF")
                 self.__write_to_dev(f"SENSe:CURRent:RANGe {x}")
                 return False
         return True

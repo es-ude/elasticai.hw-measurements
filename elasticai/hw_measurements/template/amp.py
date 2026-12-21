@@ -45,8 +45,8 @@ class TestHandlerAmplifier:
             self._hndl_daq.do_beep()
 
     def get_overview_folder(self) -> list:
-        """Function to get an overview of available numpy files"""
-        return list(self._folder_name.glob("*.npz"))
+        """Function to get an overview of available measurement files (HDF5)"""
+        return list(self._folder_name.glob("*.h5"))
 
     def run_transfer_test(self, chnnl_num: int) -> dict:
         """Function for running the ADC test on DUT device
@@ -54,24 +54,24 @@ class TestHandlerAmplifier:
         """
         self._hndl_src.output_activate()
         sleep(0.5)
-        results = self._hndl_test.run_test_transfer(
-            chnl=chnnl_num,
-            func_mux=self._hndl_test.dummy_set_mux,
-            func_set_daq=self._hndl_src.set_voltage
-            if not self._en_debug
-            else self._hndl_test.dummy_set_daq,
-            func_sens=self._hndl_src.get_measurement_voltage
-            if not self._en_debug
-            else self._hndl_test.dummy_get_daq,
-            func_get_daq=self._hndl_daq.get_voltage,
-            func_beep=self._hndl_daq.do_beep if not self._en_debug else self._hndl_test.dummy_beep,
-        )
-        self._hndl_test.save_results(
+        with self._hndl_test.open_results(
             file_name=self._file_name,
-            data=results,
             settings=self._hndl_test.settings,
             folder_name=self._folder_name,
-        )
+        ) as writer:
+            results = self._hndl_test.run_test_transfer(
+                chnl=chnnl_num,
+                func_mux=self._hndl_test.dummy_set_mux,
+                func_set_daq=self._hndl_src.set_voltage
+                if not self._en_debug
+                else self._hndl_test.dummy_set_daq,
+                func_sens=self._hndl_src.get_measurement_voltage
+                if not self._en_debug
+                else self._hndl_test.dummy_get_daq,
+                func_get_daq=self._hndl_daq.get_voltage,
+                func_beep=self._hndl_daq.do_beep if not self._en_debug else self._hndl_test.dummy_beep,
+                writer=writer,
+            )
         self._hndl_src.output_deactivated()
         return results
 

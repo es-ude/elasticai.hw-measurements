@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from elasticai.hw_measurements import get_path_to_project
+from elasticai.hw_measurements._helper.h5 import read_measurement
 from elasticai.hw_measurements.charac.common import CharacterizationCommon
 
 
@@ -15,7 +16,7 @@ class Settings:
 class TestCommon:
     @pytest.fixture(autouse=True)
     def tmp_path(self):
-        tmp_path = get_path_to_project("temp_files")
+        tmp_path = get_path_to_project("temp_test/files")
         if tmp_path.exists():
             shutil.rmtree(tmp_path)
         tmp_path.mkdir(parents=True, exist_ok=True)
@@ -51,22 +52,28 @@ class TestCommon:
         assert result.min() >= 0.0
         assert result.max() <= 2**16 - 1
 
-    def test_save_results_creates_npz_file(self, tmp_path):
+    def test_save_results_creates_h5_file(self, tmp_path):
         saver = CharacterizationCommon()
         data = {"a": np.array([1, 2, 3])}
         saver.save_results(file_name="result", settings=Settings(), data=data, folder_name=tmp_path)
-        assert (tmp_path / "result.npz").exists()
+        assert (tmp_path / "result.h5").exists()
 
     def test_save_results_can_be_loaded_with_correct_settings(self, tmp_path):
         saver = CharacterizationCommon()
         data = {"a": np.array([1, 2, 3]), "b": 5}
         saver.save_results(file_name="result", settings=Settings(), data=data, folder_name=tmp_path)
 
-        loaded = np.load(tmp_path / "result.npz", allow_pickle=True)
-        loaded_data = loaded["data"].item()
-        loaded_settings = loaded["settings"].item()
+        loaded_data, loaded_settings = read_measurement(tmp_path / "result.h5", load_settings=True)
 
         assert loaded_data["b"] == 5
         np.testing.assert_array_equal(loaded_data["a"], data["a"])
-        assert loaded_settings.lr == 0.01
-        assert loaded_settings.batch_size == 32
+        assert loaded_settings["lr"] == 0.01
+        assert loaded_settings["batch_size"] == 32
+
+    def test_open_results_writes_into_h5_file(self, tmp_path):
+        hndl = CharacterizationCommon()
+        with hndl.open_results(file_name="result", settings=Settings(), folder_name=tmp_path) as writer:
+            writer.write_array("stim", np.arange(4.0))
+        loaded_data, loaded_settings = read_measurement(tmp_path / "result.h5", load_settings=True)
+        np.testing.assert_array_equal(loaded_data["stim"], np.arange(4.0))
+        assert loaded_settings["lr"] == 0.01

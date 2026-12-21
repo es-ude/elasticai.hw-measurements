@@ -8,6 +8,7 @@ from time import sleep
 import numpy as np
 from tqdm import tqdm
 
+from elasticai.hw_measurements._helper.h5 import MeasurementWriter
 from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
 from elasticai.hw_measurements.charac.common import CharacterizationCommon
 from elasticai.hw_measurements.plots import plot_transfer_function_metric, plot_transfer_function_norm
@@ -109,20 +110,27 @@ class CharacterizationADC(CharacterizationCommon):
             yaml_template=DefaultSettingsADC, path2yaml=path2yaml, yaml_name="Config_TestADC"
         ).get_class(SettingsADC)
 
-    def run_test_transfer(self, func_mux, func_daq, func_sens, func_dut, func_beep) -> dict:
+    def run_test_transfer(
+        self, func_mux, func_daq, func_sens, func_dut, func_beep, writer: MeasurementWriter | None = None
+    ) -> dict:
         """Function for characterizing the transfer function of the ADC
         :param func_mux:    Function for defining the pre-processing part of the hardware DUT, setting the ADC channel with inputs (chnl)
         :param func_daq:    Function for applying selected channel and data on DAQ with input params (data)
         :param func_sens:   Function for getting the applied voltage (measured) from DAQ device
         :param func_dut:    Function for sensing the ADC output with external multimeter device with inputs (chnl)
         :param func_beep:   Function for do a beep in DAQ
+        :param writer:      Optional MeasurementWriter for writing each measured value continuously into a HDF5 file
         :return:            Dictionary with ['stim': input test signal of one repetition, 'settings': Settings, 'ch<X>': DUT results with 'val' and 'std']"""
         stimuli = self.settings.get_cycle_stimuli_input()
 
         results = {"stim": stimuli}
+        if writer is not None:
+            writer.write_array("stim", stimuli)
         for chnl in self.settings.adc_chnl:
             sens_test = self.settings.get_cycle_empty_array()
             results_ch = self.settings.get_cycle_empty_array()
+            if writer is not None:
+                writer.create_dataset(f"ch{chnl:02d}", shape=results_ch.shape)
             func_mux(chnl)
             self._logger.debug(f"Prepared ADC channel: {chnl}")
 
@@ -140,6 +148,8 @@ class CharacterizationADC(CharacterizationCommon):
                     for daq_idx in range(self.settings.daq_ovr):
                         sens_test[rpt_idx, val_idx, daq_idx] = func_sens()
                         results_ch[rpt_idx, val_idx, daq_idx] = func_dut(chnl)
+                    if writer is not None:
+                        writer.write(f"ch{chnl:02d}", (rpt_idx, val_idx), results_ch[rpt_idx, val_idx])
                 self._logger.debug(f"Sweep ADC channel: {chnl}")
 
                 func_beep()

@@ -18,12 +18,12 @@ def test_path_to_project_ref() -> None:
 
 
 def test_creates_runs_and_config_folders():
-    init_project_folder(new_folder="temp_build")
-    assert (get_path_to_project() / "temp_build" / "runs").is_dir()
-    assert (get_path_to_project() / "temp_build" / "config").is_dir()
+    init_project_folder(new_folder="temp_test/build")
+    assert (get_path_to_project() / "temp_test/build" / "runs").is_dir()
+    assert (get_path_to_project() / "temp_test/build" / "config").is_dir()
 
 
 def test_creates_folders_inside_new_folder():
-    init_project_folder(new_folder="temp_build/testrun")
-    assert (get_path_to_project() / "temp_build" / "testrun" / "runs").is_dir()
-    assert (get_path_to_project() / "temp_build" / "testrun" / "config").is_dir()
+    init_project_folder(new_folder="temp_test/build/testrun")
+    assert (get_path_to_project() / "temp_test/build" / "testrun" / "runs").is_dir()
+    assert (get_path_to_project() / "temp_test/build" / "testrun" / "config").is_dir()

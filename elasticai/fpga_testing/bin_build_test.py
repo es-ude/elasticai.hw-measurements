@@ -79,7 +79,7 @@ def test_read_selects_the_reader_of_the_vendor(tmp_path):
 class TestBitStreamTranslator(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path_to_temp = Path(get_path_to_project("temp_build"))
+        cls.path_to_temp = Path(get_path_to_project("temp_test/build"))
         if cls.path_to_temp.exists():
             rmtree(cls.path_to_temp)
         cls.path_to_temp.mkdir(parents=True, exist_ok=True)

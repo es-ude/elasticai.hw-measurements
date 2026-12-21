@@ -10,6 +10,7 @@ from elasticai.fpga_testing._helper.signal_generator import generate_sinusoidal_
 from elasticai.fpga_testing.runner.exp_runner import ExperimentMain
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 from elasticai.fpga_testing.runner.prepare_funcs import DataProcessor
+from elasticai.hw_measurements import save_measurement
 from elasticai.hw_measurements.plots import get_plot_color, save_figure
 
 
@@ -113,7 +114,7 @@ def run_echo_on_target(device: type[InterfaceRunner], device_id: int, block_plot
 
     # Saving results
     data_dut = {"process_time": time_run, "data_in": data_used, "data_out": data_out}
-    np.save((exp0.get_path2run / "results_echo.npy").as_posix(), data_dut, allow_pickle=True)
+    save_measurement(exp0.get_path2run / "results_echo.h5", data_dut, settings=settings_echo)
     time0 = (
         np.linspace(0, data_used.shape[0], data_used.shape[0], endpoint=False)
         / settings_echo.sampling_rate

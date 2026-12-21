@@ -11,6 +11,7 @@ from elasticai.fpga_testing._helper.signal_generator import generate_noise, gene
 from elasticai.fpga_testing.runner.exp_runner import ExperimentMain
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 from elasticai.fpga_testing.runner.prepare_funcs import DataProcessor
+from elasticai.hw_measurements import save_measurement
 from elasticai.hw_measurements.plots import get_plot_color, save_figure
 
 
@@ -237,7 +238,7 @@ def run_filter_on_target(device: type[InterfaceRunner], device_id: int, block_pl
         data_dut["gain_dut"].append(gain)
         data_dut["phase_dut"].append(phase)
     # --- Ending
-    np.save(f"{exp0.get_path2run}/results_filter.npy", data_dut, allow_pickle=True)
+    save_measurement(exp0.get_path2run / "results_filter.h5", data_dut, settings=settings_bode)
     plot_bode(f_sig, data_dut, exp0.get_path2run.as_posix(), block_plot=block_plot)
     return exp0.get_path2run
 

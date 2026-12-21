@@ -9,6 +9,7 @@ import numpy as np
 
 FILE_SUFFIX = ".h5"
 _ATTR_SETTINGS = "settings"
+_ATTR_LIST = "list_of_arrays"
 
 
 def settings_to_dict(settings: object) -> dict[str, Any]:
@@ -25,6 +26,23 @@ def settings_to_dict(settings: object) -> dict[str, Any]:
         for name in dir(settings)
         if not name.startswith("_") and not callable(getattr(settings, name))
     }
+
+
+def _is_ragged(data: Any) -> bool:
+    """True for a list/tuple of arrays with different shapes, which cannot be stacked into one array"""
+    if not isinstance(data, (list, tuple)):
+        return False
+    try:
+        np.asarray(data)
+    except ValueError:
+        return True
+    return False
+
+
+def _read_item(item: Any) -> Any:
+    if isinstance(item, h5py.Group):
+        return [np.asarray(item[name][()]) for name in sorted(item.keys())]
+    return item[()]
 
 
 def _json_default(value: Any) -> Any:
@@ -71,9 +89,16 @@ class MeasurementWriter:
     def write_array(self, name: str, data: Any) -> None:
         """Writing a complete array (e.g. the stimulation) as new dataset
         :param name:    Name of the dataset
-        :param data:    Array-like data (scalars are also possible)
+        :param data:    Array-like data (scalars are also possible). A list of arrays with different shapes
+                        (e.g. one waveform per frequency) is stored as group and returned as list of arrays
         """
-        self._file.create_dataset(name, data=np.asarray(data))
+        if _is_ragged(data):
+            group = self._file.create_group(name)
+            group.attrs[_ATTR_LIST] = True
+            for idx, item in enumerate(data):
+                group.create_dataset(f"{idx:06d}", data=np.asarray(item))
+        else:
+            self._file.create_dataset(name, data=np.asarray(data))
         self._file.flush()
 
     def create_dataset(self, name: str, shape: tuple[int, ...], dtype: Any = float) -> None:
@@ -138,10 +163,10 @@ def read_measurement(path: Path, load_settings: bool = False) -> tuple[dict, dic
     """Reading a HDF5 file written by MeasurementWriter
     :param path:            Path to the HDF5 file
     :param load_settings:   If True, the settings are returned in the second dictionary
-    :return:                Tuple of (data dictionary with numpy arrays, settings dictionary)
+    :return:                Tuple of (data dictionary with numpy arrays (lists of arrays for ragged data), settings dictionary)
     """
     with h5py.File(path, "r") as file:
-        data = {name: dset[()] for name, dset in file.items()}
+        data = {name: _read_item(item) for name, item in file.items()}
         raw = file.attrs.get(_ATTR_SETTINGS)
     settings = json.loads(raw) if load_settings and raw is not None else {}
     return data, settings

@@ -3,6 +3,7 @@ from copy import deepcopy
 from unittest.mock import patch
 
 import numpy as np
+import pytest
 
 from elasticai.hw_measurements import get_path_to_project
 
@@ -122,6 +123,7 @@ class TestDevice(unittest.TestCase):
         check_shape = (set0.num_rpt, set0.get_num_steps(), set0.daq_ovr)
         np.testing.assert_equal(result_shape, check_shape)
 
+    @pytest.mark.slow
     def test_run_transfer_wo_ovr(self):
         set0 = deepcopy(settings)
         set0.test_rang = [-5.0, 5.0]
@@ -160,6 +162,7 @@ class TestDevice(unittest.TestCase):
             set0.delta_steps = num_steps_delta
             set0.daq_ovr = 2
             set0.num_rpt = 2
+            set0.sleep_sec = 0.0
             hndl = CharacterizationDevice(
                 path2yaml=get_path_to_project("temp_test/charac_config") / "dev"
             )

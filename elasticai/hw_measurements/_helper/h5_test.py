@@ -98,3 +98,28 @@ def test_save_measurement_with_scalar(tmp_path: Path) -> None:
     assert path.name == "run.h5"
     assert data["b"] == 5
     np.testing.assert_array_equal(data["a"], [1, 2, 3])
+
+
+def test_list_of_arrays_with_different_shapes_is_stored_as_list(tmp_path: Path) -> None:
+    data = {
+        "f_sig": np.array([1.0, 2.0, 3.0]),
+        "data_in": [np.arange(4.0), np.arange(7.0), np.arange(2.0)],
+        "process_time": [10, 20, 30],
+    }
+    path = save_measurement(tmp_path / "ragged.h5", data)
+
+    loaded, _ = read_measurement(path)
+    assert isinstance(loaded["data_in"], list)
+    assert len(loaded["data_in"]) == 3
+    for stored, check in zip(loaded["data_in"], data["data_in"]):
+        np.testing.assert_array_equal(stored, check)
+    np.testing.assert_array_equal(loaded["process_time"], [10, 20, 30])
+    np.testing.assert_array_equal(loaded["f_sig"], data["f_sig"])
+
+
+def test_list_of_arrays_with_equal_shapes_is_stored_as_array(tmp_path: Path) -> None:
+    data = {"data_out": [np.arange(4.0), np.arange(4.0) + 10]}
+    path = save_measurement(tmp_path / "equal.h5", data)
+
+    loaded, _ = read_measurement(path)
+    assert loaded["data_out"].shape == (2, 4)

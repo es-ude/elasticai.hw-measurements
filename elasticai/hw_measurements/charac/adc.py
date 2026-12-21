@@ -198,12 +198,13 @@ class CharacterizationADC(CharacterizationCommon):
             title="",
             file_name=f"{file_name_wo_ext}_norm",
         )
+        # The ADC output is given in codes (1 LSB = 1 code), so the metrics are related to codes
         plot_transfer_function_metric(
             data=data,
             func=hndl.calculate_lsb,
             path2save=path2save,
             xlabel=xtext,
-            ylabel="ADC LSB [V]",
+            ylabel="ADC slope [LSB/V]",
             title="",
             file_name=f"{file_name_wo_ext}_lsb",
         )
@@ -212,7 +213,16 @@ class CharacterizationADC(CharacterizationCommon):
             func=hndl.calculate_dnl,
             path2save=path2save,
             xlabel=xtext,
-            ylabel="ADC DNL",
+            ylabel="ADC DNL (slope related to mean slope - 1)",
             title="",
             file_name=f"{file_name_wo_ext}_dnl",
+        )
+        plot_transfer_function_metric(
+            data=data,
+            func=lambda stim, out: hndl.calculate_inl(stim, out, lsb=1.0),
+            path2save=path2save,
+            xlabel=xtext,
+            ylabel="ADC INL [LSB]",
+            title="",
+            file_name=f"{file_name_wo_ext}_inl",
         )

@@ -26,6 +26,7 @@ dependencies = [
   "rsinstrument>=1.90.0",
   "scipy>=1.15.3",
   "tqdm>=4.67.1",
+  "cocotb>=2.0.1",
 ]
 dynamic = ["version"]
 
@@ -52,7 +53,6 @@ lint = [
   "ty>=0.0.41",
 ]
 test = [
-  "cocotb>=2.0.1",
   "coverage>=7.6.9",
   "pytest>=8.3.4",
   "pytest-rerunfailures>=16.3",

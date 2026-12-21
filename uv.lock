@@ -287,6 +287,7 @@ wheels = [
 name = "elasticai-hw-measurements"
 source = { editable = "." }
 dependencies = [
+    { name = "cocotb" },
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "numpy" },
@@ -322,7 +323,6 @@ lint = [
     { name = "ty" },
 ]
 test = [
-    { name = "cocotb" },
     { name = "coverage" },
     { name = "pytest" },
     { name = "pytest-rerunfailures" },
@@ -331,6 +331,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cocotb", specifier = ">=2.0.1" },
     { name = "h5py", specifier = ">=3.14.0" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "numpy", specifier = ">=2.2.2" },
@@ -366,7 +367,6 @@ lint = [
     { name = "ty", specifier = ">=0.0.41" },
 ]
 test = [
-    { name = "cocotb", specifier = ">=2.0.1" },
     { name = "coverage", specifier = ">=7.6.9" },
     { name = "pytest", specifier = ">=8.3.4" },
     { name = "pytest-rerunfailures", specifier = ">=16.3" },

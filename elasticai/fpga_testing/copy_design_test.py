@@ -16,7 +16,7 @@ from .copy_design import (
 
 @pytest.fixture(scope="module", autouse=True)
 def path():
-    path2temp = get_path_to_project() / "temp_build"
+    path2temp = get_path_to_project() / "temp_test/build"
     if path2temp.exists():
         rmtree(path2temp)
     path2temp.mkdir(parents=True, exist_ok=True)
@@ -163,6 +163,13 @@ def test_cocotb_benches_use_the_functions_of_cocotb_funcs() -> None:
         assert "from cocotb_funcs import" in bench.read_text()
 
 
+def test_each_board_has_its_test_runner_and_test_in_the_template_folder() -> None:
+    for board in ["arty7", "env5", "env6_mini"]:
+        assert (_get_template_path() / board / f"{board}_runner.py").is_file()
+        assert (_get_template_path() / board / f"{board}_test.py").is_file()
+    assert not list((_get_template_path() / "cocotb").glob("*_runner.py"))
+
+
 def test_copy_design_env6mini_files(path) -> None:
     path2dst = path / "env6mini"
     copy_design_env6mini_files(dest=path2dst)
@@ -194,9 +201,8 @@ def test_copy_skeleton_not_available(path) -> None:
         copy_skeleton(name=TargetsSkeleton.END, num_id=0, dest=path2dst)
 
 
-def test_copy_skeleton_dnn(path) -> None:
+def test_copy_skeleton_all(path) -> None:
     used_modules = [
-        TargetsSkeleton.DNN,
         TargetsSkeleton.FILTER,
         TargetsSkeleton.MATH_MULT,
         TargetsSkeleton.MATH_MAC,

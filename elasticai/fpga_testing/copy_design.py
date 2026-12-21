@@ -1,6 +1,6 @@
 from enum import Enum
 from pathlib import Path
-from shutil import copyfile, copytree
+from shutil import copyfile, copytree, ignore_patterns
 
 import elasticai.fpga_testing as dut
 from elasticai.fpga_testing import get_path_to_project
@@ -21,7 +21,7 @@ def _copy_cocotb_files(board: str, interface: str, dest_tests: Path) -> None:
     files = ["cocotb_funcs.py", f"{interface}_echo_bench.py", f"{interface}_led_bench.py"]
     for file in files:
         copyfile(src=path2cocotb / file, dst=dest_tests / file)
-    copyfile(src=path2cocotb / f"{board}_runner.py", dst=dest_tests / f"{board}_test.py")
+    copyfile(src=_get_template_path() / board / f"{board}_runner.py", dst=dest_tests / f"{board}_test.py")
 
 
 def _select_target_in_makefile(
@@ -34,10 +34,13 @@ def _select_target_in_makefile(
 
 def _copy_design_files(src_device: Path, src_common: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
+    # The test runner (`*_runner.py`) of a board lies next to its design files, but is copied into the test folder.
+    # Its own test (`*_test.py`) checks the template in this repo and is not copied
+    skip = ignore_patterns("*_runner.py", "*_test.py", "__pycache__")
     if not src_common == Path("."):
-        copytree(src=src_common, dst=dest, dirs_exist_ok=True)
+        copytree(src=src_common, dst=dest, dirs_exist_ok=True, ignore=skip)
     if not src_device == Path("."):
-        copytree(src=src_device, dst=dest, dirs_exist_ok=True)
+        copytree(src=src_device, dst=dest, dirs_exist_ok=True, ignore=skip)
 
 
 def copy_design_arty7_files(
@@ -119,7 +122,6 @@ def copy_design_env6mini_files(
 
 
 class TargetsSkeleton(Enum):
-    DNN = "dnn"
     FILTER = "filter"
     ROM = "rom"
     RAM = "ram"
@@ -129,7 +131,7 @@ class TargetsSkeleton(Enum):
 
 def copy_skeleton(name: TargetsSkeleton, num_id: int, dest: Path) -> None:
     """Function for copying a skeleton to test structures on FPGAs
-    :param name:    Name of skeleton file [dnn, filter, math, ram, rom]
+    :param name:    Name of skeleton file [filter, math_mult, math_mac, ram, rom]
     :param num_id:  ID number of skeleton
     :param dest:    Path with destination folder to copy all files into
     :return:        None

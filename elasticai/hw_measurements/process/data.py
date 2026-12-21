@@ -36,14 +36,17 @@ def do_fft(y: np.ndarray, fs: float, method_window: str = "") -> TransformSpectr
     :param y:   Transient input signal
     :param fs:  Sampling rate [Hz]
     :param method_window:   Selected window ['': None, 'Hamming', 'guassian', 'bartlett', 'blackman']
-    :return:    Dataclass TransformSpectrum with spectrum data
+    :return:    Dataclass TransformSpectrum with the single-sided amplitude spectrum (same unit as y, for a
+                sine with amplitude A the peak is A, the DC bin is the mean value)
     """
     fft_in = y
+    gain_window = 1.0
     if method_window:
         window = window_method(window_size=y.size, method=method_window)
         fft_in = window * y
-    N = y.size // 2
-    fft_out = 2 / N * np.abs(np.fft.fft(fft_in))
+        gain_window = float(np.mean(window))  # Coherent gain of the window, so amplitudes stay correct
+    # Single-sided amplitude spectrum: A * size / 2 is the peak of a sine with amplitude A
+    fft_out = 2 / (y.size * gain_window) * np.abs(np.fft.fft(fft_in))
     fft_out[0] = fft_out[0] / 2
     freq = fs * np.fft.fftfreq(fft_out.size)
 
@@ -302,15 +305,16 @@ class MetricCalculator(ProcessCommon):
         :param num_harmonics:   Number of used harmonics for calculating THD
         :return:                THD value (in dB)
         """
-        # --- Limiting the search space
-        fsine = float(signal.freq[np.argmax(signal.spec).flatten()][0])
+        # --- Limiting the search space (the DC bin is no fundamental, even if the offset is larger)
+        idx_dc = 1 if signal.freq[0] == 0.0 else 0
+        fsine = float(signal.freq[idx_dc + np.argmax(signal.spec[idx_dc:])])
         pos_x0 = np.argwhere(signal.freq >= 0.5 * fsine).flatten()[0]
         pos_x1 = np.argwhere(signal.freq >= (num_harmonics + 1.5) * fsine).flatten()[0]
         search_y = signal.spec[pos_x0:pos_x1]
 
         # --- Getting peaks values
         df = np.mean(np.diff(signal.freq))
-        xpos, _ = find_peaks(search_y, distance=int(0.8 * fsine / df))
+        xpos, _ = find_peaks(search_y, distance=max(1, int(0.8 * fsine / df)))
         peaks_y = search_y[xpos]
 
         return 20 * np.log10(np.sqrt(np.sum(np.power(peaks_y[1:], 2))) / peaks_y[0])
@@ -324,7 +328,8 @@ class MetricCalculator(ProcessCommon):
         :param num_harmonics:   Number of used harmonics for calculating THD
         :return:                THD value (in dB)
         """
-        spectrum: TransformSpectrum = do_fft(y=signal, fs=fs)
+        # The offset (DC) is no part of the distortion, and its leakage would hide the fundamental
+        spectrum: TransformSpectrum = do_fft(y=signal - np.mean(signal), fs=fs)
         return self.calculate_total_harmonics_distortion_from_spec(
             signal=spectrum, num_harmonics=num_harmonics
         )

@@ -304,7 +304,7 @@ class TestDataAnalysis(unittest.TestCase):
         rslt = self.hndl.calculate_total_harmonics_distortion_from_transient(
             signal=signal, fs=sampling_rate, num_harmonics=1
         )
-        self.assertEqual(rslt, -20.21920586821124)
+        self.assertAlmostEqual(rslt, -20.21920586821124, places=9)
 
     def test_metric_thd_two_harmonic(self):
         sampling_rate = 1000.0
@@ -350,7 +350,7 @@ class TestDataAnalysis(unittest.TestCase):
             fs=sampling_rate,
         )
         rslt = self.hndl.calculate_total_harmonics_distortion_from_spec(signal=spectrum, num_harmonics=2)
-        self.assertEqual(rslt, -19.300251257175265)
+        self.assertAlmostEqual(rslt, -19.300251257175265, places=9)
 
     def test_metric_thd_one_harmonic_spec_with_window(self):
         sampling_rate = 1000.0
@@ -367,7 +367,50 @@ class TestDataAnalysis(unittest.TestCase):
             method_window="hamming",
         )
         rslt = self.hndl.calculate_total_harmonics_distortion_from_spec(signal=spectrum, num_harmonics=2)
-        self.assertEqual(rslt, -19.11810872201894)
+        self.assertAlmostEqual(rslt, -19.11810872201894, places=9)
+
+    def test_fft_amplitude_of_sine_and_offset(self):
+        fs = 1000.0
+        t = np.arange(1000) / fs
+        signal = 2.0 * np.sin(2 * np.pi * 50 * t) + 0.5
+
+        spectrum = do_fft(y=signal, fs=fs)
+        self.assertAlmostEqual(spectrum.spec[np.argmin(np.abs(spectrum.freq - 50))], 2.0, places=9)
+        self.assertAlmostEqual(spectrum.spec[0], 0.5, places=9)
+        self.assertAlmostEqual(spectrum.spec[np.argmin(np.abs(spectrum.freq - 120))], 0.0, places=9)
+
+    def test_fft_amplitude_with_window(self):
+        fs = 1000.0
+        t = np.arange(1000) / fs
+        signal = 2.0 * np.sin(2 * np.pi * 50 * t)
+
+        for method in ["hamming", "hanning", "blackman", "bartlett"]:
+            spectrum = do_fft(y=signal, fs=fs, method_window=method)
+            self.assertAlmostEqual(spectrum.spec.max(), 2.0, delta=0.03, msg=method)
+
+    def test_fft_amplitude_odd_number_of_samples(self):
+        fs = 999.0
+        t = np.arange(999) / fs
+        spectrum = do_fft(y=1.5 * np.sin(2 * np.pi * 100 * t), fs=fs)
+        self.assertAlmostEqual(spectrum.spec[np.argmin(np.abs(spectrum.freq - 100))], 1.5, places=9)
+
+    def test_metric_thd_with_large_offset(self):
+        fs = 10000.0
+        t = np.arange(10000) / fs
+        for offset in [0.0, 0.3, 2.0, 50.0]:
+            signal = 0.5 * np.sin(2 * np.pi * 100 * t) + 0.005 * np.sin(2 * np.pi * 200 * t) + offset
+            rslt = self.hndl.calculate_total_harmonics_distortion_from_transient(
+                signal=signal, fs=fs, num_harmonics=2
+            )
+            self.assertAlmostEqual(rslt, -40.0, places=6, msg=f"offset {offset}")
+
+    def test_metric_thd_from_spec_with_large_offset(self):
+        fs = 10000.0
+        t = np.arange(10000) / fs
+        signal = 0.5 * np.sin(2 * np.pi * 100 * t) + 0.005 * np.sin(2 * np.pi * 200 * t) + 3.0
+        spectrum = do_fft(y=signal, fs=fs)
+        rslt = self.hndl.calculate_total_harmonics_distortion_from_spec(signal=spectrum, num_harmonics=2)
+        self.assertAlmostEqual(rslt, -40.0, places=6)
 
     def test_gain_transfer_one(self):
         amp_input = np.linspace(start=-1.0, stop=1.0, num=101, endpoint=True)

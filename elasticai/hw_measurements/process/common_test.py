@@ -79,3 +79,38 @@ class TestDataAnalysis(unittest.TestCase):
 
         data_new = hndl.process_data_from_file(path=file.parent, file_name=file.name, load_settings=False)
         self.assertTrue(len(data_new["ch00"]) == 2)
+
+    def test_process_data_direct_std_over_repetitions(self):
+        data = np.random.default_rng(0).normal(size=(5, 10, 1))
+
+        rslt = ProcessCommon().process_data_direct({"stim": np.arange(10.0), "ch00": data})
+        np.testing.assert_allclose(rslt["ch00"]["mean"], data.mean(axis=0)[:, 0])
+        np.testing.assert_allclose(rslt["ch00"]["std"], data.std(axis=0)[:, 0])
+        assert np.all(rslt["ch00"]["std"] > 0.0)
+
+    def test_process_data_direct_std_over_repetitions_and_oversampling(self):
+        data = np.random.default_rng(1).normal(size=(3, 8, 4))
+
+        rslt = ProcessCommon().process_data_direct({"stim": np.arange(8.0), "ch00": data})
+        np.testing.assert_allclose(rslt["ch00"]["mean"], data.mean(axis=(0, 2)))
+        np.testing.assert_allclose(rslt["ch00"]["std"], data.std(axis=(0, 2)))
+
+    def test_process_data_direct_std_of_constant_data_is_zero(self):
+        data = np.full((4, 6, 3), 2.5)
+
+        rslt = ProcessCommon().process_data_direct({"stim": np.arange(6.0), "ch00": data})
+        np.testing.assert_array_equal(rslt["ch00"]["std"], np.zeros(6))
+
+    def test_get_data_overview_checks_only_the_file_name(self):
+        path = get_path_to_project("temp_test/files") / "dac_overview"
+        path.mkdir(parents=True, exist_ok=True)
+        for name in ["adc_run.h5", "dac_run.h5", "dac_run2.h5"]:
+            (path / name).write_bytes(b"")
+
+        self.assertEqual(
+            [file.name for file in ProcessCommon.get_data_overview(path, "dac")],
+            ["dac_run.h5", "dac_run2.h5"],
+        )
+        self.assertEqual(
+            [file.name for file in ProcessCommon.get_data_overview(path, "adc")], ["adc_run.h5"]
+        )

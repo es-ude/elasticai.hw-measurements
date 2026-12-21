@@ -8,7 +8,7 @@ import numpy as np
 from tqdm import tqdm
 
 from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
-from elasticai.hw_measurements.charac.common import CharacterizationCommon
+from elasticai.hw_measurements.charac.common import CharacterizationCommon, get_num_steps_in_range
 
 
 @dataclass
@@ -55,7 +55,7 @@ class SettingsDevice:
         assert self.vdd > self.test_rang[0] and self.vdd >= self.test_rang[1], (
             "Variable: vdd must be greater than test_rang"
         )
-        return int((self.test_rang[1] - self.test_rang[0]) / self.delta_steps) + 1
+        return get_num_steps_in_range(self.test_rang[0], self.test_rang[1], self.delta_steps)
 
     def get_cycle_stimuli_input_sawtooth(self) -> np.ndarray:
         """Getting the numpy array with a stimuli with sawtooth waveform"""
@@ -126,12 +126,14 @@ class CharacterizationDevice(CharacterizationCommon):
         :param func_sens:   Function for sensing the applied voltage/current (measured) from DAQ device
         :param func_resp:    Function for getting the applied voltage/current (output) from DAQ device
         :param func_beep:   Function for do a beep in DAQ
-        :return:            Dictionary with ['stim': input test signal of one repetition, 'settings': Settings, 'rpt<X>': Test results]"""
+        :return:            Dictionary with ['stim': input test signal of one repetition, 'settings': Settings, 'rpt<X>': Test results of one repetition with shape (1, number of steps, oversampling)]"""
         stimuli = func_stim()
         results = {"stim": stimuli}
 
-        sens_test = self.settings.get_cycle_empty_array()
-        results_ch = self.settings.get_cycle_empty_array()
+        # The stimulus may have more points than get_num_steps() (e.g. +2 samples of sinusoidal for the latency of the FPGA)
+        shape = (self.settings.num_rpt, stimuli.size, self.settings.daq_ovr)
+        sens_test = np.zeros(shape=shape, dtype=float)
+        results_ch = np.zeros(shape=shape, dtype=float)
 
         for rpt_idx in range(self.settings.num_rpt):
             for val_idx, data in enumerate(
@@ -146,7 +148,7 @@ class CharacterizationDevice(CharacterizationCommon):
                     results_ch[rpt_idx, val_idx, daq_idx] = func_resp()
 
             func_beep()
-            results.update({f"rpt{rpt_idx:02d}": results_ch})
+            results.update({f"rpt{rpt_idx:02d}": results_ch[rpt_idx : rpt_idx + 1].copy()})
         for _ in range(4):
             sleep(0.5)
             func_beep()

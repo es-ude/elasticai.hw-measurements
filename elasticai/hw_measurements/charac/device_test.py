@@ -1,5 +1,6 @@
 import unittest
 from copy import deepcopy
+from unittest.mock import patch
 
 import numpy as np
 
@@ -141,6 +142,51 @@ class TestDevice(unittest.TestCase):
             func_beep=hndl.dummy_beep,
         )
         self.assertTrue(len(results) == 1 + set0.num_rpt)
+
+    def test_settings_num_steps_with_rounding_error(self):
+        set0 = deepcopy(settings)
+        set0.vss, set0.vdd = -1.0, 5.0
+        for rang, step, check in [([0.0, 0.3], 0.1, 4), ([0.0, 3.3], 0.1, 34), ([0.7, 1.4], 0.1, 8)]:
+            set0.test_rang = rang
+            set0.delta_steps = step
+            self.assertEqual(set0.get_num_steps(), check)
+            self.assertEqual(set0.get_cycle_stimuli_input_sawtooth().size, check)
+
+    def test_run_transfer_stores_all_points_of_each_stimulus(self):
+        # Sinusoidal and triangular stimuli can have more points than get_num_steps (e.g. +2 for the FPGA)
+        for num_steps_delta in [1.0, 0.05, 0.3, 0.7]:
+            set0 = deepcopy(settings)
+            set0.test_rang = [0.0, 5.0]
+            set0.delta_steps = num_steps_delta
+            set0.daq_ovr = 2
+            set0.num_rpt = 2
+            hndl = CharacterizationDevice(
+                path2yaml=get_path_to_project("temp_test/charac_config") / "dev"
+            )
+            hndl.settings = set0
+
+            for func_stim in [
+                set0.get_cycle_stimuli_input_sawtooth,
+                set0.get_cycle_stimuli_input_sinusoidal,
+                set0.get_cycle_stimuli_input_triangular,
+            ]:
+                counter = iter(range(1_000_000))
+                with patch("elasticai.hw_measurements.charac.device.sleep"):
+                    rslt = hndl.run_test_transfer(
+                        func_stim=func_stim,
+                        func_daq=lambda value: None,
+                        func_sens=lambda: 0.0,
+                        func_resp=lambda: float(next(counter)),
+                        func_beep=lambda: None,
+                    )
+                size = rslt["stim"].size
+                data = [rslt[f"rpt{idx:02d}"] for idx in range(2)]
+                for rpt in data:
+                    self.assertEqual(rpt.shape, (1, size, 2))
+                # every point of every repetition is written exactly once (no zero left, no value twice)
+                values = np.sort(np.concatenate([rpt.flatten() for rpt in data]))
+                np.testing.assert_array_equal(values, np.arange(2 * size * 2, dtype=float))
+                self.assertFalse(np.array_equal(data[0], data[1]))
 
 
 if __name__ == "__main__":

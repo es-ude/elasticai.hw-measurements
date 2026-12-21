@@ -14,8 +14,12 @@ class ProcessCommon:
 
     @staticmethod
     def get_data_overview(path: Path, acronym: str) -> list:
-        """Function for getting an overview of available data files"""
-        return [file for file in path.iterdir() if acronym in file.as_posix()]
+        """Function for getting an overview of available data files
+        :param path:    Path to the folder with the files
+        :param acronym: Text, which is part of the file name (the names of the folders do not count)
+        :return:        Sorted list with the paths of all matching files
+        """
+        return sorted(file for file in path.iterdir() if acronym in file.name)
 
     def load_data(self, path: Path, file_name: str, load_settings: bool = False) -> LoadedData:
         """Function for loading the measurement data
@@ -46,7 +50,8 @@ class ProcessCommon:
     def process_data_direct(data: dict) -> dict:
         """Function for processing the measurement data directly
         :param data:        Dictionary of measurement results
-        :return:            Dictionary with ['stim': stimulation input array, 'ch<x>': results with 'mean' and 'std']
+        :return:            Dictionary with ['stim': stimulation input array, 'ch<x>': results with 'mean' and 'std'],
+                            'mean' and 'std' are calculated over all repetitions and oversampled values of each step
         """
         rslt = {"stim": data["stim"]}
 
@@ -55,7 +60,7 @@ class ProcessCommon:
             if not key_used == "stim":
                 daq_rslt = data[key_used]
                 mean = np.mean(np.mean(daq_rslt, axis=2), axis=0)
-                std = np.std(np.std(daq_rslt, axis=2), axis=0)
+                std = np.std(daq_rslt, axis=(0, 2))
                 assert mean.size == std.size and mean.size == rslt["stim"].size, (
                     "Length of preprocessed data is not equal"
                 )

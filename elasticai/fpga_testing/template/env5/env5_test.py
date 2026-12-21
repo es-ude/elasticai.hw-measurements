@@ -1,7 +1,7 @@
 import pytest
 
+from elasticai.fpga_testing._helper.copied_runner import run_copied_test
 from elasticai.fpga_testing.copy_design import copy_design_env5_files
-from elasticai.fpga_testing.tests import run_copied_test
 
 
 @pytest.mark.simulation

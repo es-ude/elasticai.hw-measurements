@@ -2,7 +2,7 @@ from collections.abc import Callable
 from importlib.util import module_from_spec, spec_from_file_location
 from shutil import rmtree
 
-from elasticai.fpga_testing import get_path_to_project
+from elasticai.hw_measurements import get_path_to_project
 
 
 def run_copied_test(copy_design: Callable[..., None], board: str, test_name: str) -> None:
@@ -12,7 +12,7 @@ def run_copied_test(copy_design: Callable[..., None], board: str, test_name: str
     :param test_name:   Name of the test function in the copied runner
     :return:            None
     """
-    path_project = get_path_to_project() / "temp_build" / f"{board}_{test_name}"
+    path_project = get_path_to_project() / "temp_test/build" / f"{board}_{test_name}"
     if path_project.exists():
         rmtree(path_project)
     copy_design(dest=path_project / "designs")

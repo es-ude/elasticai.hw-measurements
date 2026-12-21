@@ -12,7 +12,7 @@ jobs:
     if: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -21,6 +21,9 @@ jobs:
 
       - name: Check ruff linting
         run: uv run ruff check .
+
+      - name: Check ruff formatting
+        run: uv run ruff format --check .
 
       - name: Check types
         run: uv run ty check .
@@ -33,7 +36,7 @@ jobs:
 #    if: false
 #    runs-on: ubuntu-latest
 #    steps:
-#      - uses: actions/checkout@v4
+#      - uses: actions/checkout@v6
 #        with:
 #          fetch-depth: 0
 #

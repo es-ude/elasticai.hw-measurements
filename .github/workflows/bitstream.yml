@@ -16,7 +16,7 @@ jobs:
     name: Bitstream env6_mini
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -39,7 +39,7 @@ jobs:
 
       - name: Upload the bitstream to the release
         if: inputs.upload
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist_bitstream/*
 
@@ -49,7 +49,7 @@ jobs:
     env:
       SKIP_OSS_CAD_CHECK: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -84,7 +84,7 @@ jobs:
           uv run python .github/ci/prepare_bitstream_project.py arty7 build_bitstream/arty7
 
       - name: Cache the chip database of the Arty A7
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: build_bitstream/arty7/chipdb
           key: chipdb-xc7a100tcsg324-1-${{ hashFiles('elasticai/fpga_testing/template/oss_cad/config_verilog_amd.mk', 'devenv.lock') }}
@@ -105,6 +105,6 @@ jobs:
 
       - name: Upload the bitstreams to the release
         if: inputs.upload
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist_bitstream/*

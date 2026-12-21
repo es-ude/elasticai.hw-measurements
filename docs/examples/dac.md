@@ -20,7 +20,8 @@ running the transfer test, saving the results, and plotting them.
    connection to the DMM6500 multimeter, confirmed with a beep.
 4. `run_transfer_test(get_voltage)` runs the DAC transfer test, reading
    either voltage or current from the DMM depending on the `get_voltage`
-   flag, and saves the results as an `.npz` file in the `runs` folder.
+   flag, and writes the results continuously during the measurement into an
+   `.h5` (HDF5) file in the `runs` folder.
 5. `plot_results_from_measurement()` or `plot_results_from_file()` visualize
    the measurement results.
 

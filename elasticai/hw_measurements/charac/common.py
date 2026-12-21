@@ -2,7 +2,7 @@ from logging import Logger, getLogger
 from pathlib import Path
 from random import randint, random
 
-import numpy as np
+from elasticai.hw_measurements._helper.h5 import FILE_SUFFIX, MeasurementWriter, save_measurement
 
 
 class CharacterizationCommon:
@@ -70,17 +70,27 @@ class CharacterizationCommon:
         """
         pass
 
+    def open_results(self, file_name: str, settings: object, folder_name: Path) -> MeasurementWriter:
+        """Function for opening the file for writing the results continuously during the measurement in HDF5 format
+        :param file_name:   Name of file to save (without extension)
+        :param settings:    Class with settings
+        :param folder_name: Name of folder where results will be saved
+        :return:            MeasurementWriter (use it with 'with' and give it to the run_test function)
+        """
+        path2save = folder_name / f"{file_name}{FILE_SUFFIX}"
+        self._logger.debug(f"Writing results continuously into: {path2save}")
+        return MeasurementWriter(path=path2save, settings=settings)
+
     def save_results(self, file_name: str, settings: object, data: dict, folder_name: Path) -> None:
-        """Function for saving the measured data in numpy format
+        """Function for saving the measured data in HDF5 format after the measurement (all data in memory)
         :param file_name:   Name of file to save (without extension)
         :param settings:    Class with settings
         :param data:        Dictionary with results from measurement
         :param folder_name: Name of folder where results will be saved
         :return:            None
         """
-
-        folder_name.mkdir(parents=True, exist_ok=True)
-        path2save = folder_name / f"{file_name}.npz"
-        np.savez(file=path2save.as_posix(), allow_pickle=True, data=data, settings=settings)
-        self._logger.debug(f"Saved results in folder: {folder_name}")
+        path2save = save_measurement(
+            path=folder_name / f"{file_name}{FILE_SUFFIX}", data=data, settings=settings
+        )
+        self._logger.debug(f"Saved results in file: {path2save}")
         self._logger.debug(f"Saved measured with {len(data)} entries")

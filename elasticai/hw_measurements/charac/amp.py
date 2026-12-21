@@ -8,6 +8,7 @@ from time import sleep
 import numpy as np
 from tqdm import tqdm
 
+from elasticai.hw_measurements._helper.h5 import MeasurementWriter
 from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
 from elasticai.hw_measurements.charac.common import CharacterizationCommon
 from elasticai.hw_measurements.plots import plot_transfer_function_metric, plot_transfer_function_norm
@@ -108,7 +109,14 @@ class CharacterizationAmplifier(CharacterizationCommon):
         ).get_class(SettingsAmplifier)
 
     def run_test_transfer(
-        self, chnl: int, func_mux, func_set_daq, func_sens, func_get_daq, func_beep
+        self,
+        chnl: int,
+        func_mux,
+        func_set_daq,
+        func_sens,
+        func_get_daq,
+        func_beep,
+        writer: MeasurementWriter | None = None,
     ) -> dict:
         """Function for characterizing the transfer function of the Amplifier
         :param chnl:            Integer number for testing the channel
@@ -117,12 +125,19 @@ class CharacterizationAmplifier(CharacterizationCommon):
         :param func_sens:       Function for getting the applied voltage/current (sensing) from DAQ device
         :param func_get_daq:    Function for sensing the DUT-amplifier output from DAQ
         :param func_beep:       Function for do a beep in DAQ
+        :param writer:          Optional MeasurementWriter for writing each measured value continuously into a HDF5 file
         :return:                Dictionary with ['stim': input test signal of one repetition, 'settings': Settings, 'rpt<X>': Test results]"""
         stimuli = self.settings.get_cycle_stimuli_input()
         results = {"stim": stimuli}
 
         sens_test = self.settings.get_cycle_empty_array()
         results_ch = self.settings.get_cycle_empty_array()
+        if writer is not None:
+            # Like in the returned dictionary, each 'rpt<X>' holds the array of all repetitions (hard links, no copies)
+            writer.write_array("stim", stimuli)
+            writer.create_dataset("rpt00", shape=results_ch.shape)
+            for rpt_idx in range(1, self.settings.num_rpt):
+                writer.link(f"rpt{rpt_idx:02d}", "rpt00")
         func_mux(chnl)
         self._logger.debug(f"Prepared Amplifier channel: {chnl}")
 
@@ -140,6 +155,8 @@ class CharacterizationAmplifier(CharacterizationCommon):
                 for daq_idx in range(self.settings.daq_ovr):
                     sens_test[rpt_idx, val_idx, daq_idx] = func_sens()
                     results_ch[rpt_idx, val_idx, daq_idx] = func_get_daq()
+                if writer is not None:
+                    writer.write("rpt00", (rpt_idx, val_idx), results_ch[rpt_idx, val_idx])
 
             func_beep()
             results.update({f"rpt{rpt_idx:02d}": results_ch})

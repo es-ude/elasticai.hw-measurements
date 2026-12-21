@@ -4,6 +4,7 @@ from copy import deepcopy
 import numpy as np
 
 from elasticai.hw_measurements import get_path_to_project
+from elasticai.hw_measurements._helper.h5 import read_measurement
 
 from .amp import CharacterizationAmplifier, SettingsAmplifier
 
@@ -77,7 +78,7 @@ class TestAmplifier(unittest.TestCase):
         set0.delta_steps = 0.5
         set0.num_rpt = 2
 
-        path2yaml = get_path_to_project("temp_config") / "amp"
+        path2yaml = get_path_to_project("temp_test/charac_config") / "amp"
         hndl = CharacterizationAmplifier(path2yaml=path2yaml)
         self.assertTrue(path2yaml.exists())
         self.assertTrue((path2yaml / "Config_TestAmplifier.yaml").exists())
@@ -92,6 +93,31 @@ class TestAmplifier(unittest.TestCase):
             func_beep=hndl.dummy_beep,
         )
         self.assertTrue(len(results) == 1 + set0.num_rpt)
+
+    def test_run_transfer_with_writer_saves_same_data(self):
+        set0 = deepcopy(settings)
+        set0.test_rang = [-5.0, 5.0]
+        set0.delta_steps = 0.5
+        set0.num_rpt = 3
+
+        hndl = CharacterizationAmplifier(path2yaml=get_path_to_project("temp_test/charac_config") / "amp")
+        hndl.settings = set0
+        path2folder = get_path_to_project("temp_test/files") / "amp_writer"
+        with hndl.open_results(file_name="amp", settings=set0, folder_name=path2folder) as writer:
+            results = hndl.run_test_transfer(
+                chnl=0,
+                func_mux=hndl.dummy_set_mux,
+                func_set_daq=hndl.dummy_set_daq,
+                func_sens=hndl.dummy_get_daq,
+                func_get_daq=hndl.dummy_get_daq,
+                func_beep=hndl.dummy_beep,
+                writer=writer,
+            )
+        data, loaded = read_measurement(path2folder / "amp.h5", load_settings=True)
+        self.assertEqual(sorted(data), sorted(results))
+        for key, value in results.items():
+            np.testing.assert_array_equal(data[key], value)
+        self.assertEqual(loaded["num_rpt"], 3)
 
 
 if __name__ == "__main__":

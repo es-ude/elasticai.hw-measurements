@@ -50,28 +50,28 @@ class TestHandlerDAC:
             self._hndl_daq.do_beep()
 
     def get_overview_folder(self) -> list:
-        """Function to get an overview of available numpyz files"""
-        return list(self._folder_name.glob("*.npz"))
+        """Function to get an overview of available measurement files (HDF5)"""
+        return list(self._folder_name.glob("*.h5"))
 
     def run_transfer_test(self, get_voltage: bool = True) -> dict:
         """Function for running the ADC test on DUT device
         :return:            Dictionary with ['stim': DAC input stream, 'settings': Settings, 'ch<X>': DAQ results with 'val' and 'std']
         """
         sleep(0.5)
-        results = self._hndl_test.run_test_dac_transfer(
-            func_mux=self._hndl_dut.change_adc_mux,
-            func_dac=self._hndl_test.dummy_set_daq,
-            func_daq=(self._hndl_daq.get_voltage if get_voltage else self._hndl_daq.get_current)
-            if not self._en_debug
-            else self._hndl_test.dummy_get_daq,
-            func_beep=self._hndl_daq.do_beep if not self._en_debug else self._hndl_test.dummy_beep,
-        )
-        self._hndl_test.save_results(
+        with self._hndl_test.open_results(
             file_name=self._file_name,
-            data=results,
             settings=self._hndl_test.settings,
             folder_name=self._folder_name,
-        )
+        ) as writer:
+            results = self._hndl_test.run_test_dac_transfer(
+                func_mux=self._hndl_dut.change_adc_mux,
+                func_dac=self._hndl_test.dummy_set_daq,
+                func_daq=(self._hndl_daq.get_voltage if get_voltage else self._hndl_daq.get_current)
+                if not self._en_debug
+                else self._hndl_test.dummy_get_daq,
+                func_beep=self._hndl_daq.do_beep if not self._en_debug else self._hndl_test.dummy_beep,
+                writer=writer,
+            )
         return results
 
     def plot_results_from_measurement(self, results: dict) -> None:

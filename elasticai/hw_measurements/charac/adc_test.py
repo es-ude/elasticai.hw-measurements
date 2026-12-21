@@ -4,6 +4,7 @@ from copy import deepcopy
 import numpy as np
 
 from elasticai.hw_measurements import get_path_to_project
+from elasticai.hw_measurements._helper.h5 import read_measurement
 
 from .adc import CharacterizationADC, SettingsADC
 
@@ -79,7 +80,7 @@ class TestADC(unittest.TestCase):
         set0.delta_steps = 0.5
         set0.num_rpt = 2
 
-        path2yaml = get_path_to_project("temp_config") / "adc"
+        path2yaml = get_path_to_project("temp_test/charac_config") / "adc"
         hndl = CharacterizationADC(path2yaml=path2yaml)
         self.assertTrue(path2yaml.exists())
         self.assertTrue((path2yaml / "Config_TestADC.yaml").exists())
@@ -93,6 +94,32 @@ class TestADC(unittest.TestCase):
             func_beep=hndl.dummy_beep,
         )
         self.assertTrue(len(results) == 1 + len(set0.adc_chnl))
+
+    def test_run_transfer_with_writer_saves_same_data(self):
+        set0 = deepcopy(settings)
+        set0.adc_rang = [-5.0, 5.0]
+        set0.delta_steps = 0.5
+        set0.num_rpt = 2
+        set0.adc_chnl = [0, 1]
+        set0.daq_ovr = 3
+
+        hndl = CharacterizationADC(path2yaml=get_path_to_project("temp_test/charac_config") / "adc")
+        hndl.settings = set0
+        path2folder = get_path_to_project("temp_test/files") / "adc_writer"
+        with hndl.open_results(file_name="adc", settings=set0, folder_name=path2folder) as writer:
+            results = hndl.run_test_transfer(
+                func_mux=hndl.dummy_set_mux,
+                func_daq=hndl.dummy_set_daq,
+                func_sens=hndl.dummy_get_daq,
+                func_dut=hndl.dummy_get_dut_adc,
+                func_beep=hndl.dummy_beep,
+                writer=writer,
+            )
+        data, loaded = read_measurement(path2folder / "adc.h5", load_settings=True)
+        self.assertEqual(sorted(data), sorted(results))
+        for key, value in results.items():
+            np.testing.assert_array_equal(data[key], value)
+        self.assertEqual(loaded["adc_chnl"], [0, 1])
 
 
 if __name__ == "__main__":

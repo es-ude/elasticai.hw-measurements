@@ -1,8 +1,10 @@
 import unittest
 
+import numpy as np
 import pytest
 
 from elasticai.hw_measurements import get_path_to_project
+from elasticai.hw_measurements._helper.h5 import save_measurement
 from elasticai.hw_measurements.process.common import LoadedData, ProcessCommon
 
 
@@ -41,6 +43,26 @@ class TestDataAnalysis(unittest.TestCase):
         self.assertTrue(type(data) == LoadedData)
         self.assertTrue(len(data.data) == 17)
         self.assertTrue(len(data.settings) == 0)
+
+    def test_load_data_from_h5_file(self):
+        path2folder = get_path_to_project("temp_test/files") / "process_h5"
+        data = {"stim": np.arange(3.0), "ch00": np.ones((2, 3, 4))}
+        save_measurement(path2folder / "dac_charac.h5", data=data, settings={"num_rpt": 2})
+
+        hndl = ProcessCommon()
+        loaded = hndl.load_data(path=path2folder, file_name="dac_charac.h5", load_settings=True)
+        self.assertTrue(type(loaded) == LoadedData)
+        np.testing.assert_array_equal(loaded.data["ch00"], data["ch00"])
+        self.assertEqual(loaded.settings, {"num_rpt": 2})
+        self.assertEqual(len(hndl.load_data(path=path2folder, file_name="dac_charac.h5").settings), 0)
+
+    def test_process_data_from_h5_file(self):
+        path2folder = get_path_to_project("temp_test/files") / "process_h5"
+        data = {"stim": np.arange(3.0), "ch00": np.ones((2, 3, 4))}
+        save_measurement(path2folder / "dac_charac.h5", data=data)
+
+        rslt = ProcessCommon().process_data_from_file(path=path2folder, file_name="dac_charac.h5")
+        np.testing.assert_array_equal(rslt["ch00"]["mean"], np.ones(3))
 
     def test_process_data_direct(self):
         hndl = ProcessCommon()

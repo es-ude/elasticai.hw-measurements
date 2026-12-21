@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
+from elasticai.hw_measurements._helper.h5 import FILE_SUFFIX, read_measurement
 from elasticai.hw_measurements.data_types import LoadedData
 
 
@@ -19,7 +20,7 @@ class ProcessCommon:
     def load_data(self, path: Path, file_name: str, load_settings: bool = False) -> LoadedData:
         """Function for loading the measurement data
         :param path:            Path to measurement in which the files are inside
-        :param file_name:       Name of numpy file with measurement results
+        :param file_name:       Name of file with measurement results (HDF5, or numpy for older measurements)
         :param load_settings:   If True, load settings will be loaded from file
         :return:            Dictionary
         """
@@ -28,9 +29,13 @@ class ProcessCommon:
         if not path2file.exists():
             raise FileNotFoundError(f"File {path2file} does not exist")
 
-        loaded = np.load(file=path2file.as_posix(), allow_pickle=True, mmap_mode="r")
-        data = loaded["data"].flatten()[0]
-        set = loaded["settings"].flatten()[0] if load_settings else dict()
+        if path2file.suffix in (FILE_SUFFIX, ".hdf5"):
+            data, set = read_measurement(path=path2file, load_settings=load_settings)
+        else:
+            # Legacy measurements, saved after the measurement with numpy
+            loaded = np.load(file=path2file.as_posix(), allow_pickle=True, mmap_mode="r")
+            data = loaded["data"].flatten()[0]
+            set = loaded["settings"].flatten()[0] if load_settings else dict()
 
         return LoadedData(
             data=data,

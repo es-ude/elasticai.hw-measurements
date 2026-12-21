@@ -8,6 +8,7 @@ from time import sleep
 import numpy as np
 from tqdm import tqdm
 
+from elasticai.hw_measurements._helper.h5 import MeasurementWriter
 from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
 from elasticai.hw_measurements.charac.common import CharacterizationCommon
 from elasticai.hw_measurements.plots import plot_transfer_function_metric, plot_transfer_function_norm
@@ -94,18 +95,25 @@ class CharacterizationDAC(CharacterizationCommon):
             yaml_template=DefaultSettingsDAC, path2yaml=path2yaml, yaml_name="Config_TestDAC"
         ).get_class(SettingsDAC)
 
-    def run_test_dac_transfer(self, func_mux, func_dac, func_daq, func_beep) -> dict:
+    def run_test_dac_transfer(
+        self, func_mux, func_dac, func_daq, func_beep, writer: MeasurementWriter | None = None
+    ) -> dict:
         """Function for characterizing the transfer function of the DAC
         :param func_mux:    Function for defining the pre-processing part of the hardware DUT, setting the DAC channel with inputs (chnl)
         :param func_dac:    Function for applying selected channel and data on DUT-DAC with input params (chnl, data)
         :param func_daq:    Function for sensing the DAC output with external multimeter device
         :param func_beep:   Function for do a beep in DAQ
+        :param writer:      Optional MeasurementWriter for writing each measured value continuously into a HDF5 file
         :return:            Dictionary with ['stim': input test signal of one repetition, 'settings': Settings, 'ch<X>': DAQ results with 'val' and 'std']"""
         stimuli = self.settings.get_cycle_stimuli_input()
 
         results = {"stim": stimuli}
+        if writer is not None:
+            writer.write_array("stim", stimuli)
         for chnl in self.settings.dac_chnl:
             results_ch = self.settings.get_cycle_empty_array()
+            if writer is not None:
+                writer.create_dataset(f"ch{chnl:02d}", shape=results_ch.shape)
             func_mux(chnl)
             self._logger.debug(f"Prepared DAC channel: {chnl}")
 
@@ -122,6 +130,8 @@ class CharacterizationDAC(CharacterizationCommon):
                     sleep(self.settings.sleep_sec)
                     for ovr_idx in range(self.settings.daq_ovr):
                         results_ch[rpt_idx, val_idx, ovr_idx] = func_daq()
+                    if writer is not None:
+                        writer.write(f"ch{chnl:02d}", (rpt_idx, val_idx), results_ch[rpt_idx, val_idx])
                 self._logger.debug(f"Sweep DAC channel: {chnl}")
 
                 func_beep()

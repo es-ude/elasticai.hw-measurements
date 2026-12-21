@@ -60,6 +60,7 @@ def test_embedded_windower_test(sets: ExperimentSettings) -> None:
         assert False
 
 
+@pytest.mark.slow
 def test_embedded_echo_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.Echo)
@@ -67,9 +68,10 @@ def test_embedded_echo_test(sets: ExperimentSettings) -> None:
     path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
     assert "echo" in path2test.as_posix()
     assert path2test.is_dir()
-    assert (path2test / "results_echo.npy").exists()
+    assert (path2test / "results_echo.h5").exists()
 
 
+@pytest.mark.slow
 def test_embedded_rom_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.ROM_LUT)
@@ -77,9 +79,10 @@ def test_embedded_rom_test(sets: ExperimentSettings) -> None:
     path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
     assert "rom" in path2test.as_posix()
     assert path2test.is_dir()
-    assert (path2test / "results_rom.npy").exists()
+    assert (path2test / "results_rom.h5").exists()
 
 
+@pytest.mark.slow
 def test_embedded_ram_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.RAM)
@@ -87,9 +90,10 @@ def test_embedded_ram_test(sets: ExperimentSettings) -> None:
     path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
     assert "ram" in path2test.as_posix()
     assert path2test.is_dir()
-    assert (path2test / "results_ram.npy").exists()
+    assert (path2test / "results_ram.h5").exists()
 
 
+@pytest.mark.slow
 def test_embedded_math_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.Math)
@@ -97,9 +101,10 @@ def test_embedded_math_test(sets: ExperimentSettings) -> None:
     path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
     assert "math" in path2test.as_posix()
     assert path2test.is_dir()
-    assert (path2test / "results_math.npy").exists()
+    assert (path2test / "results_math.h5").exists()
 
 
+@pytest.mark.slow
 def test_embedded_filter_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.Filters)
@@ -107,7 +112,7 @@ def test_embedded_filter_test(sets: ExperimentSettings) -> None:
     path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
     assert "filter" in path2test.as_posix()
     assert path2test.is_dir()
-    assert (path2test / "results_filter.npy").exists()
+    assert (path2test / "results_filter.h5").exists()
 
 
 def test_embedded_dnn_test_not_implemented(sets: ExperimentSettings) -> None:

@@ -35,6 +35,10 @@ class ProcessCommon:
 
         if path2file.suffix in (FILE_SUFFIX, ".hdf5"):
             data, set = read_measurement(path=path2file, load_settings=load_settings)
+        elif path2file.suffix == ".npy":
+            # Legacy results of the test cases in fpga_testing (pickled dictionary, no settings)
+            data = np.load(file=path2file.as_posix(), allow_pickle=True).item()
+            set = dict()
         else:
             # Legacy measurements, saved after the measurement with numpy
             loaded = np.load(file=path2file.as_posix(), allow_pickle=True, mmap_mode="r")

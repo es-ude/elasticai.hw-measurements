@@ -10,6 +10,7 @@ from elasticai.fpga_testing.arithmetic import FxpParams
 from elasticai.fpga_testing.runner.exp_runner import ExperimentMain
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 from elasticai.fpga_testing.runner.prepare_funcs import DataProcessor
+from elasticai.hw_measurements import save_measurement
 from elasticai.hw_measurements.plots import get_plot_color, save_figure
 
 
@@ -162,7 +163,7 @@ def run_rom_test_on_target(
     data_dut["process_time"].append(time_run)
     data_dut["data_out"].append(data_out)
 
-    np.save(f"{exp0.get_path2run}/results_rom.npy", data_dut, allow_pickle=True)
+    save_measurement(exp0.get_path2run / "results_rom.h5", data_dut, settings=settings_rom)
     plot_call(x_in=data_out, x_out=data_out, path=exp0.get_path2run.as_posix(), block_plot=block_plot)
     return exp0.get_path2run
 
@@ -192,8 +193,7 @@ def run_ram_test_on_target(
     data_dut["data_in"].append(data_in)
     data_dut["data_out"].append(data_out)
 
-    # TODO: Replace with common func
-    np.save(f"{exp0.get_path2run}/results_ram.npy", data_dut, allow_pickle=True)
+    save_measurement(exp0.get_path2run / "results_ram.h5", data_dut, settings=exp0.get_settings_func)
     plot_call(data_in, data_out, exp0.get_path2run.as_posix(), block_plot=block_plot)
     return exp0.get_path2run
 

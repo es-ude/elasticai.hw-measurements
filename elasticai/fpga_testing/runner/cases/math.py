@@ -9,6 +9,7 @@ from elasticai.fpga_testing._helper import YamlConfigHandler
 from elasticai.fpga_testing.runner.exp_runner import ExperimentMain
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 from elasticai.fpga_testing.runner.prepare_funcs import DataProcessor
+from elasticai.hw_measurements import save_measurement
 from elasticai.hw_measurements.plots import get_plot_color, save_figure
 
 
@@ -156,7 +157,7 @@ def run_math_on_target(device: type[InterfaceRunner], device_id: int, block_plot
     data_dut["data_out"].append(data_out)
     data_dut["data_ref"].append(data_ref)
 
-    np.save(f"{exp0.get_path2run}/results_math.npy", data_dut, allow_pickle=True)
+    save_measurement(exp0.get_path2run / "results_math.h5", data_dut, settings=settings_math)
     plot_mult_arithmetic(
         data_out, data_ref, path2save=exp0.get_path2run.as_posix(), block_plot=block_plot
     )

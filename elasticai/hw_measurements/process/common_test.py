@@ -114,3 +114,13 @@ class TestDataAnalysis(unittest.TestCase):
         self.assertEqual(
             [file.name for file in ProcessCommon.get_data_overview(path, "adc")], ["adc_run.h5"]
         )
+
+    def test_load_data_from_legacy_npy_file_of_the_test_cases(self):
+        path2folder = get_path_to_project("temp_test/files") / "process_npy"
+        path2folder.mkdir(parents=True, exist_ok=True)
+        data = {"process_time": [5], "data_out": [np.arange(3.0)]}
+        np.save((path2folder / "results_echo.npy").as_posix(), data, allow_pickle=True)
+
+        loaded = ProcessCommon().load_data(path=path2folder, file_name="results_echo.npy")
+        self.assertEqual(loaded.data["process_time"], [5])
+        np.testing.assert_array_equal(loaded.data["data_out"][0], np.arange(3.0))

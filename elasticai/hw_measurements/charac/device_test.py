@@ -127,7 +127,7 @@ class TestDevice(unittest.TestCase):
         set0.delta_steps = 0.5
         set0.num_rpt = 2
 
-        path2yaml = get_path_to_project("temp_config") / "dev"
+        path2yaml = get_path_to_project("temp_test/charac_config") / "dev"
         hndl = CharacterizationDevice(path2yaml=path2yaml)
         self.assertTrue(path2yaml.exists())
         self.assertTrue((path2yaml / "Config_TestDevice.yaml").exists())

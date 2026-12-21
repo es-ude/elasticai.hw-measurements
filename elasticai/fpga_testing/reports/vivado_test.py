@@ -145,7 +145,7 @@ def vivado_path(tmp_path: Path):
 
 @pytest.fixture(autouse=True)
 def temp_path():
-    path = get_path_to_project("temp_reports") / "vivado"
+    path = get_path_to_project("temp_test/reports") / "vivado"
     if path.exists():
         rmtree(path)
     yield path

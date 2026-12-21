@@ -56,7 +56,7 @@ def osscad_path(tmp_path: Path):
 
 @pytest.fixture(autouse=True)
 def temp_path():
-    path = get_path_to_project("temp_reports") / "osscad"
+    path = get_path_to_project("temp_test/reports") / "osscad"
     if path.exists():
         rmtree(path)
     yield path

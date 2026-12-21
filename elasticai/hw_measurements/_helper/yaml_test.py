@@ -19,7 +19,7 @@ DefaultSettingsTest = SettingsTest(
 )
 
 # --- DATA FOR TESTING
-path2yaml = get_path_to_project() / "temp_test" / "config"
+path2yaml = get_path_to_project() / "temp_test" / "yaml"
 filename = "Config_Test"
 data_wr = {
     "Name": "John Doe",

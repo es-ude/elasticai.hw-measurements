@@ -1,8 +1,21 @@
 from logging import Logger, getLogger
+from math import floor
 from pathlib import Path
 from random import randint, random
 
 from elasticai.hw_measurements._helper.h5 import FILE_SUFFIX, MeasurementWriter, save_measurement
+
+
+def get_num_steps_in_range(start: float, stop: float, step: float) -> int:
+    """Number of points of a sweep from start to stop (both included) with the step size step
+    A tiny tolerance avoids that a rounding error of the division (e.g. 0.3 / 0.1 = 2.9999999999999996) cuts the last step.
+    If the range is not a multiple of the step, the last incomplete step is cut off
+    :param start:   Start value of the sweep
+    :param stop:    Stop value of the sweep
+    :param step:    Step size
+    :return:        Number of points
+    """
+    return floor((stop - start) / step + 1e-9) + 1
 
 
 class CharacterizationCommon:

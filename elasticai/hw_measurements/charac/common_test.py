@@ -5,7 +5,7 @@ import pytest
 
 from elasticai.hw_measurements import get_path_to_project
 from elasticai.hw_measurements._helper.h5 import read_measurement
-from elasticai.hw_measurements.charac.common import CharacterizationCommon
+from elasticai.hw_measurements.charac.common import CharacterizationCommon, get_num_steps_in_range
 
 
 class Settings:
@@ -77,3 +77,19 @@ class TestCommon:
         loaded_data, loaded_settings = read_measurement(tmp_path / "result.h5", load_settings=True)
         np.testing.assert_array_equal(loaded_data["stim"], np.arange(4.0))
         assert loaded_settings["lr"] == 0.01
+
+
+@pytest.mark.parametrize(
+    "start, stop, step, check",
+    [
+        (0.0, 5.0, 0.05, 101),
+        (0.0, 0.3, 0.1, 4),  # 0.3 / 0.1 = 2.9999999999999996
+        (0.0, 3.3, 0.1, 34),
+        (0.7, 1.4, 0.1, 8),
+        (-5.0, 5.0, 2.5, 5),
+        (0.0, 65535, 1, 65536),
+        (0.0, 1.0, 0.3, 4),  # range is no multiple of the step: last incomplete step is cut off
+    ],
+)
+def test_get_num_steps_in_range(start, stop, step, check):
+    assert get_num_steps_in_range(start, stop, step) == check

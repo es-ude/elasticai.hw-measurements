@@ -10,7 +10,7 @@ from tqdm import tqdm
 
 from elasticai.hw_measurements._helper.h5 import MeasurementWriter
 from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
-from elasticai.hw_measurements.charac.common import CharacterizationCommon
+from elasticai.hw_measurements.charac.common import CharacterizationCommon, get_num_steps_in_range
 from elasticai.hw_measurements.plots import plot_transfer_function_metric, plot_transfer_function_norm
 from elasticai.hw_measurements.process.data import MetricCalculator
 
@@ -62,7 +62,7 @@ class SettingsADC:
         assert self.voltage_max > self.adc_rang[0] and self.voltage_max >= self.adc_rang[1], (
             "Variable: voltage_max must be greater than adc_rang"
         )
-        return int((self.adc_rang[1] - self.adc_rang[0]) / self.delta_steps) + 1
+        return get_num_steps_in_range(self.adc_rang[0], self.adc_rang[1], self.delta_steps)
 
     def get_cycle_stimuli_input(self) -> np.ndarray:
         """Getting the numpy array with a stimuli with sawtooth waveform"""

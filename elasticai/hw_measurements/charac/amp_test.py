@@ -119,6 +119,34 @@ class TestAmplifier(unittest.TestCase):
             np.testing.assert_array_equal(data[key], value)
         self.assertEqual(loaded["num_rpt"], 3)
 
+    def test_run_transfer_stores_each_repetition_on_its_own(self):
+        set0 = deepcopy(settings)
+        set0.test_rang = [-5.0, 5.0]
+        set0.delta_steps = 1.0
+        set0.num_rpt = 3
+        set0.daq_ovr = 2
+
+        hndl = CharacterizationAmplifier(path2yaml=get_path_to_project("temp_test/charac_config") / "amp")
+        hndl.settings = set0
+        counter = iter(range(1_000_000))
+        results = hndl.run_test_transfer(
+            chnl=0,
+            func_mux=hndl.dummy_set_mux,
+            func_set_daq=hndl.dummy_set_daq,
+            func_sens=lambda: 0.0,
+            func_get_daq=lambda: float(next(counter)),
+            func_beep=hndl.dummy_beep,
+        )
+        num_steps = set0.get_num_steps()
+        for rpt_idx in range(3):
+            data = results[f"rpt{rpt_idx:02d}"]
+            self.assertEqual(data.shape, (1, num_steps, 2))
+            first = rpt_idx * num_steps * 2
+            np.testing.assert_array_equal(
+                data.flatten(), np.arange(first, first + num_steps * 2, dtype=float)
+            )
+        self.assertFalse(np.array_equal(results["rpt00"], results["rpt01"]))
+
 
 if __name__ == "__main__":
     unittest.main()

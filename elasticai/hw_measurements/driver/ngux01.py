@@ -209,10 +209,10 @@ class DriverNGUX01:
 
     def set_current_readback_range(self, range: float) -> bool:
         """Set measurement current readback range
-            Args:
-                range: current range 2, 0.1, 0.01, 0.001, 0.00001
-            Returns:
-                True when argument is invalid
+        Args:
+            range: current range 2, 0.1, 0.01, 0.001, 0.00001
+        Returns:
+            True when argument is invalid
         """
         available_ranges = ["2", "0.1", "0.01", "0.001", "0.00001"]
         for x in available_ranges:

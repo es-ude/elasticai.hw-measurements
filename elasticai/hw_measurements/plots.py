@@ -1,4 +1,3 @@
-from copy import deepcopy
 from os import makedirs
 from os.path import join
 from pathlib import Path
@@ -264,27 +263,32 @@ def plot_fra_data(
 ) -> None:
     """Plotting the data from Frequency Response Analysis (FRA) using R&S MXO44
     :param data:        Dataclass with measured results from FRA analysis
-    :param num_pol:     Integer with number of poles in transfer function, detecting slopes (each high-pass and low-pass)
+    :param num_pol:     Not used anymore (the filter type, corner frequencies and order are detected automatically)
     :param file_name:   File name of the saved figure
     :param path2save:   Path for saving the figure
     :param show_plot:   Boolean for showing the plot
     """
     # --- Preprocessing (Unwrap phase information)
-    xphase_jmp = [idx + 1 for idx, val in enumerate(np.diff(data.phase)) if val > +250]
-    xphase_art = [True for val in np.diff(data.phase) if val > +250]
-    xphase_jmp.extend([idx + 1 for idx, val in enumerate(np.diff(data.phase)) if val < -250])
-    xphase_art.extend([False for val in np.diff(data.phase) if val < -250])
-    phase = deepcopy(data.phase)
-    for xpos, style in zip(xphase_jmp, xphase_art):
-        phase[xpos:] += -360.0 if style else +360.0
+    hndl = MetricCalculator()
+    phase = hndl.calculate_phase_unwrapped(data.phase)
 
     # --- Extract features
-    num_pol = 1
-    print("----------------------------")
-    print(f"Gain_max = {data.gain.max():.2f} dB")
-    xcorner = np.argwhere(data.gain - (data.gain.max() - num_pol * 3) < 0).flatten()
-    if xcorner.size > 0:
-        print(f"f_-3dB = {1e-3 * data.freq[xcorner[0]]:.4f} kHz")
+    try:
+        feat = hndl.calculate_filter_characteristics(data)
+    except ValueError as error:
+        print(f"No filter characteristics extracted: {error}")
+    else:
+        print("----------------------------")
+        print(f"Filter type = {feat.filter_type}")
+        print(f"Gain_passband = {feat.gain_passband:.2f} dB")
+        for idx, corner in enumerate(feat.corner_freqs):
+            print(f"f_c{idx + 1} (-3 dB) = {1e-3 * corner:.4f} kHz")
+        if feat.bandwidth is not None and feat.center_freq is not None:
+            print(
+                f"f_0 = {1e-3 * feat.center_freq:.4f} kHz, B = {1e-3 * feat.bandwidth:.4f} kHz, Q = {feat.quality:.2f}"
+            )
+        if feat.order is not None:
+            print(f"Slope = {feat.slope_low}, {feat.slope_high} dB/dec, Order = {feat.order:.1f}")
 
     # --- Plot
     fig, ax1 = plt.subplots()

@@ -34,6 +34,32 @@ class FrequencyResponse:
 
 
 @dataclass(frozen=True)
+class FilterCharacteristics:
+    """Characteristics of a filter, extracted from its frequency response
+    Attributes:
+        filter_type:        One of 'lowpass', 'highpass', 'bandpass', 'bandstop', 'allpass'
+        gain_passband:      Reference gain of the passband [dB]
+        corner_freqs:       Corner frequencies [Hz] (gain is level_db below the passband), ascending
+        bandwidth:          Bandwidth [Hz]: corner frequency (lowpass), distance of the two corners (bandpass, bandstop); None else
+        center_freq:        Geometric mean of the two corners [Hz] (bandpass, bandstop), None else
+        quality:            Quality factor (center frequency / bandwidth) (bandpass, bandstop), None else
+        slope_low:          Slope below the lowest corner [dB/decade] (highpass, bandpass), None if not available
+        slope_high:         Slope above the highest corner [dB/decade] (lowpass, bandpass), None if not available
+        order:              Estimated filter order from the steepest slope (20 dB/decade per order), None if not available
+    """
+
+    filter_type: str
+    gain_passband: float
+    corner_freqs: tuple[float, ...]
+    bandwidth: float | None
+    center_freq: float | None
+    quality: float | None
+    slope_low: float | None
+    slope_high: float | None
+    order: float | None
+
+
+@dataclass(frozen=True)
 class TransientNoiseSpectrum:
     freq: np.ndarray
     spec: np.ndarray

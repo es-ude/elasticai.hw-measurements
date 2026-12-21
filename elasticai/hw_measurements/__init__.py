@@ -1,5 +1,6 @@
 from ._helper import get_path_to_project as get_path_to_project
 from ._helper import init_project_folder as init_project_folder
+from .data_types import FilterCharacteristics as FilterCharacteristics
 from .data_types import FrequencyResponse as FrequencyResponse
 from .data_types import MetricNoise as MetricNoise
 from .data_types import TransformSpectrum as TransformSpectrum

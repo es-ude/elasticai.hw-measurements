@@ -2,8 +2,9 @@ import unittest
 
 import numpy as np
 import pytest
+from scipy import signal
 
-from elasticai.hw_measurements import get_path_to_project
+from elasticai.hw_measurements import FrequencyResponse, get_path_to_project
 from elasticai.hw_measurements.process.data import (
     MetricCalculator,
     do_fft,
@@ -87,17 +88,145 @@ class TestDataAnalysis(unittest.TestCase):
         rslt = self.hndl.calculate_dnl(stim_input=self.trns["stim"], daq_output=self.trns["ch00"]["mean"])
         np.testing.assert_array_equal(rslt, np.zeros_like(rslt))
 
+    def test_lsb_mean_is_slope_of_end_points_also_for_not_equidistant_stimulus(self):
+        stim_input = np.array([0.0, 1.0, 4.0, 5.0])
+        daq_output = np.array([1.0, 3.0, 9.0, 11.0])
+        assert self.hndl.calculate_lsb_mean(stim_input, daq_output) == 2.0
+
+    def test_lsb_mean_of_equal_stimulus_raises(self):
+        with pytest.raises(ValueError):
+            self.hndl.calculate_lsb_mean(np.array([1.0, 1.0, 2.0]), np.array([0.0, 1.0, 2.0]))
+
+    def test_dnl_of_known_transfer_function(self):
+        stim_input = np.arange(5, dtype=float)
+        daq_output = 1e-3 * np.array([0.0, 1.0, 2.5, 3.0, 4.0])
+        dnl = self.hndl.calculate_dnl(stim_input, daq_output)
+        np.testing.assert_allclose(dnl, [0.0, 0.5, -0.5, 0.0], atol=1e-12)
+
+    def test_dnl_sum_is_zero(self):
+        stim_input = np.arange(8, dtype=float)
+        daq_output = np.cumsum(np.array([0.0, 1.0, 1.2, 0.7, 1.1, 0.9, 1.3, 0.8]))
+        assert abs(np.sum(self.hndl.calculate_dnl(stim_input, daq_output))) < 1e-12
+
     def test_inl_is_zero_for_perfectly_linear_data_through_origin(self):
         stim_input = np.arange(0, 10, dtype=float)
         daq_output = 2.0 * stim_input
         inl = self.hndl.calculate_inl(stim_input, daq_output)
         np.testing.assert_allclose(inl, np.zeros_like(stim_input), atol=1e-9)
 
-    def test_inl_is_nonzero_for_linear_data_with_offset(self):
+    def test_inl_is_zero_for_linear_data_with_offset(self):
         stim_input = np.arange(1, 10, dtype=float)
         daq_output = 2.0 * stim_input + 5.0
         inl = self.hndl.calculate_inl(stim_input, daq_output)
-        assert not np.allclose(inl, np.zeros_like(stim_input))
+        np.testing.assert_allclose(inl, np.zeros_like(stim_input), atol=1e-9)
+
+    def test_inl_of_known_transfer_function_in_lsb(self):
+        stim_input = np.arange(5, dtype=float)
+        daq_output = 1e-3 * np.array([0.0, 1.0, 2.5, 3.0, 4.0])
+        inl = self.hndl.calculate_inl(stim_input, daq_output)
+        np.testing.assert_allclose(inl, [0.0, 0.0, 0.5, 0.0, 0.0], atol=1e-12)
+
+    def test_inl_with_given_lsb(self):
+        stim_input = np.arange(5, dtype=float)
+        daq_output = 1e-3 * np.array([0.0, 1.0, 2.5, 3.0, 4.0])
+        inl = self.hndl.calculate_inl(stim_input, daq_output, lsb=0.5e-3)
+        np.testing.assert_allclose(inl, [0.0, 0.0, 1.0, 0.0, 0.0], atol=1e-12)
+
+    def test_inl_is_zero_at_end_points_and_independent_of_offset_and_gain(self):
+        stim_input = np.arange(6, dtype=float)
+        base = np.array([0.0, 1.0, 2.4, 2.9, 4.2, 5.0])
+        inl_base = self.hndl.calculate_inl(stim_input, base)
+        inl_other = self.hndl.calculate_inl(stim_input, 3.0 * base + 7.0)
+        assert inl_base[0] == 0.0 and abs(inl_base[-1]) < 1e-12
+        np.testing.assert_allclose(inl_base, inl_other, atol=1e-12)
+
+    @staticmethod
+    def _filter_response(btype: str, wn, order: int = 2, noise_db: float = 0.0) -> FrequencyResponse:
+        freq = np.logspace(0, 5, 501)
+        b, a = signal.butter(order, wn, btype=btype, analog=True)
+        _, h = signal.freqs(b, a, worN=2 * np.pi * freq)
+        gain = 20 * np.log10(np.abs(h))
+        if noise_db:
+            gain = gain + np.random.default_rng(1).normal(0.0, noise_db, gain.size)
+        return FrequencyResponse(freq=freq, gain=gain, phase=np.rad2deg(np.angle(h)))
+
+    def test_filter_lowpass(self):
+        feat = self.hndl.calculate_filter_characteristics(
+            self._filter_response("low", 2 * np.pi * 1e3, order=2)
+        )
+        assert feat.filter_type == "lowpass"
+        assert feat.gain_passband == pytest.approx(0.0, abs=0.01)
+        assert feat.corner_freqs == pytest.approx((1e3,), rel=0.01)
+        assert feat.bandwidth == pytest.approx(1e3, rel=0.01)
+        assert feat.slope_low is None
+        assert feat.slope_high == pytest.approx(-40.0, abs=1.0)
+        assert feat.order == pytest.approx(2.0, abs=0.1)
+
+    def test_filter_highpass(self):
+        feat = self.hndl.calculate_filter_characteristics(
+            self._filter_response("high", 2 * np.pi * 1e3, order=3)
+        )
+        assert feat.filter_type == "highpass"
+        assert feat.corner_freqs == pytest.approx((1e3,), rel=0.01)
+        assert feat.bandwidth is None
+        assert feat.slope_high is None
+        assert feat.slope_low == pytest.approx(60.0, abs=1.5)
+        assert feat.order == pytest.approx(3.0, abs=0.1)
+
+    def test_filter_bandpass(self):
+        feat = self.hndl.calculate_filter_characteristics(
+            self._filter_response("band", [2 * np.pi * 1e3, 2 * np.pi * 4e3], order=2)
+        )
+        assert feat.filter_type == "bandpass"
+        assert feat.corner_freqs == pytest.approx((1e3, 4e3), rel=0.02)
+        assert feat.bandwidth == pytest.approx(3e3, rel=0.02)
+        assert feat.center_freq == pytest.approx(2e3, rel=0.02)
+        assert feat.quality == pytest.approx(2e3 / 3e3, rel=0.03)
+        assert feat.slope_low > 0.0 > feat.slope_high
+
+    def test_filter_bandstop(self):
+        feat = self.hndl.calculate_filter_characteristics(
+            self._filter_response("bandstop", [2 * np.pi * 1e3, 2 * np.pi * 4e3], order=2)
+        )
+        assert feat.filter_type == "bandstop"
+        assert feat.corner_freqs == pytest.approx((1e3, 4e3), rel=0.02)
+        assert feat.slope_low is None and feat.slope_high is None
+
+    def test_filter_allpass_has_no_corner(self):
+        freq = np.logspace(0, 3, 50)
+        feat = self.hndl.calculate_filter_characteristics(
+            FrequencyResponse(freq=freq, gain=np.zeros_like(freq), phase=np.zeros_like(freq))
+        )
+        assert feat.filter_type == "allpass"
+        assert feat.corner_freqs == ()
+
+    def test_filter_lowpass_with_noise_and_reference_gain(self):
+        data = self._filter_response("low", 2 * np.pi * 1e3, order=2, noise_db=0.1)
+        feat = self.hndl.calculate_filter_characteristics(data, gain_passband=0.0)
+        assert feat.corner_freqs == pytest.approx((1e3,), rel=0.03)
+        assert feat.order == pytest.approx(2.0, abs=0.2)
+
+    def test_filter_gain_passband_of_amplifying_filter(self):
+        data = self._filter_response("low", 2 * np.pi * 1e3, order=2)
+        data = FrequencyResponse(freq=data.freq, gain=data.gain + 20.0, phase=data.phase)
+        feat = self.hndl.calculate_filter_characteristics(data)
+        assert feat.gain_passband == pytest.approx(20.0, abs=0.01)
+        assert feat.corner_freqs == pytest.approx((1e3,), rel=0.01)
+
+    def test_filter_sweep_without_stopband_is_allpass(self):
+        freq = np.logspace(0, 2, 50)
+        b, a = signal.butter(2, 2 * np.pi * 1e3, btype="low", analog=True)
+        _, h = signal.freqs(b, a, worN=2 * np.pi * freq)
+        data = FrequencyResponse(freq=freq, gain=20 * np.log10(np.abs(h)), phase=np.angle(h, deg=True))
+        assert self.hndl.calculate_filter_characteristics(data).filter_type == "allpass"
+
+    def test_phase_unwrapped(self):
+        phase = np.array([-170.0, -175.0, 180.0, 175.0, 170.0])
+        np.testing.assert_allclose(
+            self.hndl.calculate_phase_unwrapped(phase),
+            [-170.0, -175.0, -180.0, -185.0, -190.0],
+            atol=1e-9,
+        )
 
     def test_metric_mbe_float(self):
         rslt = self.hndl.calculate_error_mbe(

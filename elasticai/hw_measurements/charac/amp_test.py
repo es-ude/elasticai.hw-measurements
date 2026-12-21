@@ -2,6 +2,7 @@ import unittest
 from copy import deepcopy
 
 import numpy as np
+import pytest
 
 from elasticai.hw_measurements import get_path_to_project
 from elasticai.hw_measurements._helper.h5 import read_measurement
@@ -18,6 +19,9 @@ settings = SettingsAmplifier(
     delta_steps=0.05,
     sleep_sec=0.01,
 )
+
+
+pytestmark = pytest.mark.slow
 
 
 class TestAmplifier(unittest.TestCase):

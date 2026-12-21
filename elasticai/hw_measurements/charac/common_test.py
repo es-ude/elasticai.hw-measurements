@@ -7,6 +7,8 @@ from elasticai.hw_measurements import get_path_to_project
 from elasticai.hw_measurements._helper.h5 import read_measurement
 from elasticai.hw_measurements.charac.common import CharacterizationCommon, get_num_steps_in_range
 
+pytestmark = pytest.mark.slow
+
 
 class Settings:
     lr = 0.01

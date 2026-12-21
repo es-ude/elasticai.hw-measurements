@@ -21,6 +21,9 @@ settings = SettingsDevice(
 )
 
 
+pytestmark = pytest.mark.slow
+
+
 class TestDevice(unittest.TestCase):
     def test_settings_date(self):
         date = settings.get_date_string()
@@ -123,7 +126,6 @@ class TestDevice(unittest.TestCase):
         check_shape = (set0.num_rpt, set0.get_num_steps(), set0.daq_ovr)
         np.testing.assert_equal(result_shape, check_shape)
 
-    @pytest.mark.slow
     def test_run_transfer_wo_ovr(self):
         set0 = deepcopy(settings)
         set0.test_rang = [-5.0, 5.0]

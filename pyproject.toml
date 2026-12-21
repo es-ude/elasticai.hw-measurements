@@ -120,7 +120,12 @@ exclude = [
 ]
 
 [tool.pytest]
-markers = ["hardware: slow running system tests using real hardware", "simulation: a slow simulation test"]
+markers = [
+  "hardware: slow running system tests using real hardware",
+  "plot: a test creating plots",
+  "simulation: a slow simulation test",
+  "slow: a test running longer than a few seconds (sleeps of the dummy measurement runs, plots), excluded from test:fast and run by test:slow",
+]
 minversion = "9.0"
 norecursedirs = []
 python_files = ["*_test.py"]

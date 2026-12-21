@@ -119,8 +119,15 @@ in {
     };
     "test:fast" = {
       exec = ''
-        ${uv_run} pytest -m 'not (simulation or hardware)' --reruns 3
+        ${uv_run} pytest -m 'not (simulation or hardware or slow)' --reruns 3
       '';
+    };
+    "test:slow" = {
+      exec = ''
+        ${uv_run} pytest -m 'slow and not (simulation or hardware)' --reruns 1
+      '';
+      # Not parallel to test:fast: each pytest session cleans the shared folder temp_test
+      after = ["test:fast"];
     };
     "test:hardware" = {
       exec = ''
@@ -173,6 +180,7 @@ in {
     "check:local" = {
       after = [
         "test:fast"
+        "test:slow"
         "check:python-lint"
         "check:python-types"
         "check:toml-lint"

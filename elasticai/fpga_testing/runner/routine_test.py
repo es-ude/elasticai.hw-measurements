@@ -1,5 +1,3 @@
-from shutil import rmtree
-
 import pytest
 
 from elasticai.fpga_testing import get_path_to_project
@@ -11,13 +9,10 @@ from .routine import run_embedded_test
 
 
 @pytest.fixture(scope="module", autouse=True)
-def path() -> None:
-    path2root = get_path_to_project("runs")
-    path2conf = get_path_to_project("config")
-    rmtree(path2root, ignore_errors=True)
-    rmtree(path2conf, ignore_errors=True)
-    path2root.mkdir(parents=True, exist_ok=True)
-    path2conf.mkdir(parents=True, exist_ok=True)
+def path(isolated_project) -> None:
+    # Own project folder in temp_test, so the folders "runs" and "config" of the project stay untouched
+    get_path_to_project("runs").mkdir(parents=True, exist_ok=True)
+    get_path_to_project("config").mkdir(parents=True, exist_ok=True)
 
 
 @pytest.fixture(scope="module", autouse=True)

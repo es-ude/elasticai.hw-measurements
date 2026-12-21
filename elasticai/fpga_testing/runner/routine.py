@@ -4,7 +4,6 @@ from elasticai.fpga_testing.definitions import ConfigurationID
 from elasticai.fpga_testing.runner.cases import (
     run_echo_on_target,
     run_filter_on_target,
-    run_inference_on_target,
     run_math_on_target,
     run_ram_test_on_target,
     run_rom_test_on_target,
@@ -51,7 +50,7 @@ def run_embedded_test(
             case ConfigurationID.EventWindower:
                 raise NotImplementedError("Test Code for Event-Detection/Windowing is not implemented")
             case ConfigurationID.CreatorDNN:
-                path = run_inference_on_target(device=device, device_id=run_skeleton, block_plot=do_plot)
+                raise NotImplementedError("Test Code for elasticAI.creator DNNs is not implemented")
             case ConfigurationID.ProcessingPipeline:
                 raise NotImplementedError("Test Code for End-To-End Processors is not implemented")
             case _:

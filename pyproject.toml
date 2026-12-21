@@ -16,7 +16,6 @@ keywords = [
   "test-on-hardware",
 ]
 dependencies = [
-  "elasticai-creator>=0.67.0",
   "h5py>=3.14.0",
   "matplotlib>=3.10.3",
   "numpy>=2.2.2",
@@ -185,6 +184,3 @@ exclude = [
 
 [tool.uv]
 default-groups = ["dev", "docs", "lint", "test"]
-
-[tool.uv.sources]
-elasticai-creator = { git = "https://github.com/es-ude/elastic-ai.creator.git", branch = "main" }

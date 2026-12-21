@@ -2,7 +2,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from elasticai.creator.testing.cocotb_runner import run_cocotb_sim_for_src_dir
+
+from elasticai.fpga_testing.simulation.cocotb_runner import run_cocotb_sim_for_src_dir
 
 PATH_TESTS = Path(__file__).parent
 PATH_DESIGNS = PATH_TESTS.parent / "designs"

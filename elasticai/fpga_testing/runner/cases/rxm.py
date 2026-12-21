@@ -2,11 +2,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from elasticai.creator.arithmetic import FxpParams
 from matplotlib import pyplot as plt
 
 from elasticai.fpga_testing import get_path_to_project
 from elasticai.fpga_testing._helper import YamlConfigHandler
+from elasticai.fpga_testing.arithmetic import FxpParams
 from elasticai.fpga_testing.runner.exp_runner import ExperimentMain
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 from elasticai.fpga_testing.runner.prepare_funcs import DataProcessor

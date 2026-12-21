@@ -115,11 +115,9 @@ def test_embedded_filter_test(sets: ExperimentSettings) -> None:
     assert (path2test / "results_filter.npy").exists()
 
 
-def test_embedded_dnn_test(sets: ExperimentSettings) -> None:
+def test_embedded_dnn_test_not_implemented(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.CreatorDNN)
 
-    path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
-    assert "dnn" in path2test.as_posix()
-    assert path2test.is_dir()
-    assert (path2test / "results_dnn.npy").exists()
+    with pytest.raises(NotImplementedError):
+        run_embedded_test(device=dut, settings=sets, show_plots=False)

@@ -32,6 +32,11 @@ class InterfaceRunner:
         self._protocol = VerilogProtocol(bitwidth_data=bitwidth_data, bitwidth_adr=bitwidth_adr)
 
     @property
+    def protocol(self) -> VerilogProtocol:
+        """Protocol with the bitwidths of this device"""
+        return self._protocol
+
+    @property
     def is_active(self) -> bool:
         """Checking if the communication is open
         :return:    True if the communication is open, False otherwise
@@ -62,7 +67,11 @@ class InterfaceRunner:
             if not was_active:
                 self.close_serial()
 
-    def _get_data_scaling_value(self, bitwidth_data: int) -> int:
+    def get_data_scaling_value(self, bitwidth_data: int) -> int:
+        """Factor for placing data with less bits at the top of the data field
+        :param bitwidth_data:   Number of bits of the data
+        :return:                Scaling factor
+        """
         if not 0 < bitwidth_data <= self._protocol.bitwidth_data:
             raise ValueError(f"Bitwidth value {bitwidth_data} is out of range")
         return 2 ** (self._protocol.bitwidth_data - bitwidth_data)
@@ -79,11 +88,11 @@ class InterfaceRunner:
 
     def get_dut_configs(self) -> dict[int | str, ConfigurationDUT]:
         """Loading the header information of each implemented test device (skeleton) on target device
-        :returns:   Dict with Dataclass with ConfigurationDUT of each single structure
+        :returns:   Dict with the slot (1 to number of DUTs, slot 0 is empty) and its ConfigurationDUT
         """
         with self._connected():
             num_duts = self.get_dut_config(0).num_duts
-            return {idx: self.get_dut_config(idx) for idx in range(num_duts)}
+            return {slot: self.get_dut_config(slot) for slot in range(1, num_duts + 1)}
 
     def do_reset(self) -> None:
         """Resetting actual definitions on the device (depends on the runtime API)

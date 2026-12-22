@@ -1,16 +1,11 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 from matplotlib import pyplot as plt
 
-from elasticai.fpga_testing import get_path_to_project
-from elasticai.fpga_testing._helper import YamlConfigHandler
 from elasticai.fpga_testing.arithmetic import FxpParams
-from elasticai.fpga_testing.runner.exp_runner import ExperimentMain
-from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
-from elasticai.fpga_testing.runner.prepare_funcs import DataProcessor
-from elasticai.hw_measurements import save_measurement
+from elasticai.fpga_testing.runner.cases.base import ExperimentCase
 from elasticai.hw_measurements.plots import get_plot_color, save_figure
 
 
@@ -34,186 +29,110 @@ DefaultSettingsRxM = SettingsRxM(
 )
 
 
-class ExperimentRxM(ExperimentMain):
-    _device: InterfaceRunner
-    __settings_rom: SettingsRxM
-    __data_scaling_value: int
+class RxmCase(ExperimentCase[SettingsRxM]):
+    """Common part of the ROM and RAM test"""
 
-    def __init__(self, device: type[InterfaceRunner], device_id: int, use_ram: bool = False) -> None:
-        """Class for running the ROM/LUT test on target device
-        Args:
-            device_id:  Integer value with device ID of test structure
-        Returns:
-            None
-        """
-        super().__init__(device=device)
-
-        self.__header = self._device.get_dut_config(device_id)
-        set = DefaultSettingsRxM
-        set.adrwidth_rom = self.get_adrwidth_structure
-        set.bitwidth_rom = self.get_bitwidth_structure
-        type_device = "rom" if not use_ram else "ram"
-        yaml_handler = YamlConfigHandler(
-            set,
-            yaml_name=f"Config_{device_id:03d}_{type_device.upper()}",
-            path2yaml=get_path_to_project("config"),
-        )
-        self.__settings_rom = yaml_handler.get_class(SettingsRxM)
-        self.__data_scaling_value = self._device._get_data_scaling_value(self.__settings_rom.bitwidth_rom)
-
-    @property
-    def get_adrwidth_structure(self) -> int:
-        return int(np.ceil(np.log2(self.__header.num_outputs)))
-
-    @property
-    def get_number_adr(self) -> int:
-        return int(self.__header.num_outputs)
-
-    @property
-    def get_bitwidth_structure(self) -> int:
-        return self.__header.bitwidth_output
-
-    @property
-    def get_settings_func(self) -> SettingsRxM:
-        return self.__settings_rom
-
-    @property
-    def get_low_bit(self) -> int:
-        return FxpParams(
-            total_bits=self.__settings_rom.bitwidth_rom,
-            frac_bits=0,
-            signed=self.__settings_rom.signed_rom,
-        ).minimum_as_integer
-
-    @property
-    def get_high_bit(self) -> int:
-        return FxpParams(
-            total_bits=self.__settings_rom.bitwidth_rom,
-            frac_bits=0,
-            signed=self.__settings_rom.signed_rom,
-        ).maximum_as_integer
-
-    def preprocess_rom_data(self, num_samples: int) -> None:
-        """Preprocessing the data in order to have the data stream suitable for tested device (hex and data frame)"""
-        self._buffer_data_send = self._device.slice_data_for_transmission(
-            DataProcessor().preparing_data_calling_architecture(num_repeat=num_samples)
+    def default_settings(self) -> SettingsRxM:
+        return replace(
+            DefaultSettingsRxM,
+            adrwidth_rom=self._adrwidth_structure,
+            bitwidth_rom=self.header.bitwidth_output,
         )
 
-    def preprocess_ram_data(self, adr_start: int = 0) -> np.ndarray:
-        """Preprocessing the data in order to have the data stream suitable for tested device (hex and data frame)"""
-        if self.__settings_rom.adrwidth_rom > self.get_adrwidth_structure:
+    @property
+    def is_signed(self) -> bool:
+        return self.settings.signed_rom
+
+    @property
+    def _adrwidth_structure(self) -> int:
+        return int(np.ceil(np.log2(self.header.num_outputs)))
+
+    @property
+    def _scaling(self) -> int:
+        return self.device.get_data_scaling_value(self.settings.bitwidth_rom)
+
+
+class RomCase(RxmCase):
+    """Calling the ROM/LUT and reading the values"""
+
+    name = "rom"
+    config_label = "ROM"
+
+    def stimuli(self) -> list[bytes]:
+        return [self.frames.preparing_data_calling_architecture(num_repeat=self.settings.get_num_cycles)]
+
+    def evaluate(self, answers: list[list[int]], durations: list[int]) -> dict:
+        return {"process_time": durations, "data_out": [np.asarray(answers[0]) / self._scaling]}
+
+    def plot(self, result: dict, path: Path, block_plot: bool) -> None:
+        plot_call(None, result["data_out"][0], path=path.as_posix(), block_plot=block_plot)
+
+
+class RamCase(RxmCase):
+    """Writing random values into the RAM and reading them back"""
+
+    name = "ram"
+    config_label = "RAM"
+    _data_written: np.ndarray
+
+    def stimuli(self) -> list[bytes]:
+        if self.settings.adrwidth_rom > self._adrwidth_structure:
             raise ValueError(
-                f"Selected ADRWIDTH ({self.__settings_rom.adrwidth_rom} vs. {self.get_adrwidth_structure}) is higher than on hardware implemented"
+                f"Selected ADRWIDTH ({self.settings.adrwidth_rom} vs. {self._adrwidth_structure}) is higher than on hardware implemented"
             )
-
-        waveform_ana = np.random.randint(
-            low=self.get_low_bit,
-            high=self.get_high_bit,
-            size=(self.get_number_adr - adr_start,),
+        limits = FxpParams(total_bits=self.settings.bitwidth_rom, frac_bits=0, signed=self.is_signed)
+        self._data_written = np.random.randint(
+            low=limits.minimum_as_integer,
+            high=limits.maximum_as_integer,
+            size=(self.header.num_outputs,),
             dtype=np.int32,
         )
-
-        data_write_into_mem = DataProcessor().preparing_data_memory_write_architecture(
-            signal=waveform_ana,
-            adr_start=adr_start,
-            bit_position_start=self.__data_scaling_value,
-            is_signed=self.__settings_rom.signed_rom,
+        write = self.frames.preparing_data_memory_write_architecture(
+            signal=self._data_written,
+            adr_start=0,
+            bit_position_start=self._scaling,
+            is_signed=self.is_signed,
         )
-        data_read_from_mem = DataProcessor().preparing_data_memory_read_architecture(
-            signal=np.zeros_like(waveform_ana),
-            adr_start=adr_start,
-            bit_position_start=self.__data_scaling_value,
-            is_signed=self.__settings_rom.signed_rom,
+        read = self.frames.preparing_data_memory_read_architecture(
+            signal=np.zeros_like(self._data_written),
+            adr_start=0,
+            bit_position_start=self._scaling,
+            is_signed=self.is_signed,
         )
-        self._buffer_data_send = self._device.slice_data_for_transmission(
-            data_write_into_mem + data_read_from_mem
-        )
-        return waveform_ana
+        return [write + read]
 
-    def postprocess_data(self) -> np.ndarray:
-        """Post-processing the data from device to have in readable format and numpy format"""
-        data_return = self._device.slice_data_from_transmission(
-            data=self._buffer_data_get, is_signed=self.__settings_rom.signed_rom
-        )
-        return np.asarray(data_return) / self.__data_scaling_value
+    def evaluate(self, answers: list[list[int]], durations: list[int]) -> dict:
+        return {
+            "process_time": durations,
+            "data_in": [self._data_written],
+            "data_out": [np.asarray(answers[0]) / self._scaling],
+        }
 
-
-def run_rom_test_on_target(
-    device: type[InterfaceRunner], device_id: int, block_plot: bool = False
-) -> Path:
-    """Function for testing the ROM on target device (incl. call and plot results)
-    :param device:      Device class with InterfaceRunner interface
-    :param device_id:   Integer value with device ID of test structure
-    :param block_plot:  If true, plot blocks instead of lines
-    :return: None
-    """
-    # --- Preparing Test
-    exp0 = ExperimentRxM(device=device, device_id=device_id, use_ram=False)
-    settings_rom = exp0.get_settings_func
-
-    # Control Routine
-    data_dut = {"process_time": [], "data_out": []}
-
-    exp0.init_experiment(f"rom_{device_id:02d}")
-    exp0.preprocess_rom_data(settings_rom.get_num_cycles)
-    time_run = exp0.do_inference(device_id)
-    data_out = exp0.postprocess_data()
-
-    # Saving results
-    data_dut["process_time"].append(time_run)
-    data_dut["data_out"].append(data_out)
-
-    save_measurement(exp0.get_path2run / "results_rom.h5", data_dut, settings=settings_rom)
-    plot_call(x_in=data_out, x_out=data_out, path=exp0.get_path2run.as_posix(), block_plot=block_plot)
-    return exp0.get_path2run
+    def plot(self, result: dict, path: Path, block_plot: bool) -> None:
+        plot_call(result["data_in"][0], result["data_out"][0], path.as_posix(), block_plot=block_plot)
 
 
-def run_ram_test_on_target(
-    device: type[InterfaceRunner], device_id: int, block_plot: bool = False
-) -> Path:
-    """Function for testing the RAM on target device (incl. call and plot results)
-    :param device:      Device class with InterfaceRunner interface
-    :param device_id:   Integer value with device ID of test structure
-    :param block_plot:  If true, plot blocks instead of lines
-    :return: None
-    """
-    # --- Preparing Test
-    exp0 = ExperimentRxM(device=device, device_id=device_id, use_ram=True)
-
-    # Control Routine
-    data_dut = {"process_time": [], "data_in": [], "data_out": []}
-
-    exp0.init_experiment(f"ram_{device_id:02d}")
-    data_in = exp0.preprocess_ram_data(0)
-    time_run = exp0.do_inference(device_id)
-    data_out = exp0.postprocess_data()
-
-    # Saving results
-    data_dut["process_time"].append(time_run)
-    data_dut["data_in"].append(data_in)
-    data_dut["data_out"].append(data_out)
-
-    save_measurement(exp0.get_path2run / "results_ram.h5", data_dut, settings=exp0.get_settings_func)
-    plot_call(data_in, data_out, exp0.get_path2run.as_posix(), block_plot=block_plot)
-    return exp0.get_path2run
-
-
-def plot_call(x_in: np.ndarray, x_out: np.ndarray, path: str = "", block_plot: bool = False) -> None:
+def plot_call(
+    x_in: np.ndarray | None, x_out: np.ndarray, path: str = "", block_plot: bool = False
+) -> None:
     """Plotting the signals from calling the DUT
     Args:
-        x_in:           Numpy array with data to store in memory
+        x_in:           Numpy array with data to store in memory (None, if only reading)
         x_out:          Numpy array with data read from memory after writing
         path:           Path for saving the results
         block_plot:     Blocking and showing plot
     Returns:
         None
     """
-    start_pos = x_in.size + 1
     plt.figure()
-    plt.plot(x_in, marker=".", markersize=4, color=get_plot_color(0), label="Write")
-    plt.plot(x_out[start_pos:], marker="o", markersize=4, color=get_plot_color(1), label="Read")
+    if x_in is None:
+        plt.plot(x_out, marker=".", markersize=4, color=get_plot_color(1), label="Read")
+    else:
+        start_pos = x_in.size + 1
+        plt.plot(x_in, marker=".", markersize=4, color=get_plot_color(0), label="Write")
+        plt.plot(x_out[start_pos:], marker="o", markersize=4, color=get_plot_color(1), label="Read")
+        plt.xlim([0, x_in.size])
 
-    plt.xlim([0, x_in.size])
     plt.xlabel("Call Iteration")
     plt.ylabel(r"X_${out}$")
 

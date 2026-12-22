@@ -65,13 +65,13 @@ def create_runner(**kwargs) -> tuple[InterfaceRunner, LoopbackHandler]:
 
 @pytest.mark.parametrize("value, expected", [(1, 2**15), (15, 2**1)])
 def test_get_scaling_value(value: int, expected: int) -> None:
-    assert create_runner()[0]._get_data_scaling_value(value) == expected
+    assert create_runner()[0].get_data_scaling_value(value) == expected
 
 
 @pytest.mark.parametrize("value", [0, 18])
 def test_get_scaling_value_outofrange(value: int) -> None:
     with pytest.raises(ValueError):
-        create_runner()[0]._get_data_scaling_value(value)
+        create_runner()[0].get_data_scaling_value(value)
 
 
 def test_open_and_close() -> None:
@@ -94,6 +94,10 @@ def test_get_dut_config_keeps_open_connection() -> None:
     dut.open_serial()
     dut.get_dut_config(1)
     assert handler.active
+
+
+def test_get_dut_configs_returns_the_used_slots() -> None:
+    assert list(DummyRunner().get_dut_configs()) == [1]
 
 
 def test_control_frames_are_sent() -> None:

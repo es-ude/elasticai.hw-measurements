@@ -43,7 +43,7 @@ async def top_module(dut):
 
         await spi_transmission(dut, frame(CMD_WRITE, 0, data_tx))
         await spi_transmission(dut, frame(CMD_CNTL, ADR_START, 0))
-        assert int(dut.FPGA_BUSY.value) == 0
+        assert int(dut.DOWNSTREAM_READY.value) == 1
 
         await spi_transmission(dut, frame(CMD_READ, 0, 0))
         frame_rx = await spi_transmission(dut, frame(CMD_READ, 0, 0))

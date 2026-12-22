@@ -54,6 +54,29 @@ copy_design.copy_design_env5_files()
 ```
 The design files are copied into the folder `designs` (together with the cocotb tests, see below).
 
+### Bitwidth of address and data
+The frames use 6 bit for the address and 16 bit for the data by default. Both can be set when the design is copied:
+```python
+copy_design.copy_design_env5_files(bitwidth_adr=14, bitwidth_data=8)
+```
+The values are written into `top_module.v`, the test runner and the testbenches. The device class has to use the same values (arguments `bitwidth_adr` and `bitwidth_data` of `InterfaceRunner`). The address needs at least 4 bit, the data 8 or 16 bit. A frame is filled with zeros to complete bytes.
+
+With 8 bit data, only the echo DUT of the template works with its default parameters. The skeletons `FILTER` and `RAM` need a smaller `BITWIDTH_IN` then, the `MATH` skeletons need 16 bit data.
+
+### Handshake signals
+
+| Signal             | Direction   | Meaning                       | env5             | env6 mini                 |
+|--------------------|-------------|-------------------------------|------------------|---------------------------|
+| `DOWNSTREAM_READY` | FPGA -> MCU | The DUT is done               | L12 (MCU GPIO15) | pin 12 (`FPGA_GPIO0`, 20) |
+| `UPSTREAM_READY`   | MCU -> FPGA | The receiver can take data    | M13 (MCU GPIO13) | pin 11 (`FPGA_GPIO1`, 21) |
+
+`UPSTREAM_READY` is synchronised in `top_module.v` and passed through `TEST_ENVIRONMENT` to every skeleton (input
+`UPSTREAM_READY`). The skeletons of this repo do not evaluate it, their output `DOWNSTREAM_READY`
+drives the pin `DOWNSTREAM_READY`. 
+> [!NOTE]
+> The Arty A7 has no MCU. `UPSTREAM_READY` is set by hand with the switch **SW0** (pin A8): switch up means the
+> receiver can take data. LED[2] shows this signal and LED[3] shows `DOWNSTREAM_READY`.
+
 ## Building the bitstream
 `DEVICE` and `PACKAGE` of the board (see the table above) are selected in the `Makefile` of the project by the `copy_design_*_files()` functions, if the file `Makefile` exists next to the folder `designs` (or if it is given with the argument `makefile`). Only the settings of the board are changed, so you have to set `TOP` and `FREQ` on your own. Build the bitstream in the ``devenv`` shell:
 ```bash
@@ -95,7 +118,7 @@ run_cocotb_sim_for_src_dir(
 
 
 ## Test structures (skeletons) on the device
-The file `test_dut.v` (module `TEST_ENVIRONMENT`) is copied together with the design. It connects the protocol of the board with the DUT slots and delivers a 32 bit header per DUT (number of DUTs, DUT type, number of inputs/outputs and their bitwidths), which is read by `get_dut_config`. The template contains the Echo skeleton in slot 1 (`SKELETON_ECHO`). All other slots are unused.
+The file `test_dut.v` (module `TEST_ENVIRONMENT`) is copied together with the design. It connects the protocol of the board with the DUT slots and delivers a 64 bit header per DUT, which is read by `get_dut_config`: the number of DUTs (6 bit) followed by the 32 bit `DATA_HEAD` of the skeleton (DUT type 4 bit, number of inputs and outputs 9 bit each, their bitwidths 5 bit each). The upper bits are zero. The template contains the Echo skeleton in slot 1 (`SKELETON_ECHO`). All other slots are unused.
 
 Further skeletons are copied into a folder with `copy_skeleton`. The file is named `skeleton_<name>_<id>.v`. It has to be instantiated in `test_dut.v` as the next DUT:
 ```python
@@ -188,7 +211,7 @@ protocol.write(adr=3, data=-2, is_signed=True)
 protocol.read(adr=3)
 protocol.parse(answer_frame, is_signed=True)
 ```
-The bitwidths can be passed to `InterfaceRunner` as well. Reading the header of a DUT (32 bit) needs a `bitwidth_data` which divides 32 (e.g. 8, 16 or 32). The Verilog templates and the test cases are tested with the default values only.
+The bitwidths can be passed to `InterfaceRunner` as well. Reading the header of a DUT (64 bit) needs a `bitwidth_data` which divides 64 (e.g. 8, 16 or 32). The Verilog templates and the test cases are tested with the default values only.
 
 ### Checking the implementation
 1. Create the classes from the template and fill the methods of the handler.

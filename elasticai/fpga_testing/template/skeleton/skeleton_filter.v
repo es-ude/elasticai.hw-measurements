@@ -3,6 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     15.01.2025 15:54:41
+// Last Change on:  22.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     15.01.2025 15:54:41
 // Target Devices:  FPGA
@@ -21,26 +22,27 @@
 module SKELETON_FILT#(
     parameter integer BITWIDTH_IN = 16,
     parameter integer BITWIDTH_SYS = 16,
-    parameter integer BITWIDTH_HEAD = 26
+    parameter integer BITWIDTH_HEAD = 32
 )(
     input wire CLK_SYS,
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
-    input wire [BITWIDTH_SYS-'d1:0] DATA_IN,
-    output wire [BITWIDTH_SYS-'d1:0] DATA_OUT,
-    output wire [BITWIDTH_HEAD-'d1:0] DATA_HEAD,
-    output wire RDY
+    input wire UPSTREAM_READY,
+    input wire [BITWIDTH_SYS-1:0] DATA_IN,
+    output wire [BITWIDTH_SYS-1:0] DATA_OUT,
+    output wire [BITWIDTH_HEAD-1:0] DATA_HEAD,
+    output wire DOWNSTREAM_READY
 );
 
 localparam integer BITWIDTH_OFFSET = BITWIDTH_SYS - BITWIDTH_IN;
-assign DATA_HEAD = {4'd5, 6'd1, 6'd1, BITWIDTH_IN[4:0], BITWIDTH_IN[4:0]};
+assign DATA_HEAD = {4'd5, 9'd1, 9'd1, BITWIDTH_IN[4:0], BITWIDTH_IN[4:0]};
 
 wire module_drdy, module_dvalid;
-wire [BITWIDTH_IN-'d1:0] data_filt_in, data_filt_out;
+wire [BITWIDTH_IN-1:0] data_filt_in, data_filt_out;
 assign data_filt_in = DATA_IN[BITWIDTH_OFFSET+:BITWIDTH_IN];
 
-assign RDY = module_drdy && module_dvalid;
+assign DOWNSTREAM_READY = module_drdy && module_dvalid;
 assign DATA_OUT = {data_filt_out, {BITWIDTH_OFFSET{1'd0}}};
 
 // --- DUT (JUST REPLACE HERE)

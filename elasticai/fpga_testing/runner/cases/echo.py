@@ -64,7 +64,8 @@ class EchoCase(ExperimentCase[SettingsEcho]):
         ]
 
     def evaluate(self, answers: list[list[int]], durations: list[int]) -> dict:
-        data_out = np.asarray(answers[0][:-2:2]) / self._scaling
+        # Each value needs two frames (write, trigger) and the DUT answers two frames later
+        data_out = np.asarray(answers[0][2::2]) / self._scaling
         return {"process_time": durations[0], "data_in": self.settings.get_data_in, "data_out": data_out}
 
     def plot(self, result: dict, path: Path, block_plot: bool) -> None:

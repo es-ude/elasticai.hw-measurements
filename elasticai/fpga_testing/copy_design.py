@@ -1,3 +1,4 @@
+import re
 from enum import Enum
 from pathlib import Path
 from shutil import copyfile, copytree, ignore_patterns
@@ -13,6 +14,35 @@ def _get_template_path() -> Path:
 
 def _get_basic_path() -> Path:
     return get_path_to_project() / "designs"
+
+
+DEFAULT_BITWIDTH_ADR = 6
+DEFAULT_BITWIDTH_DATA = 16
+
+
+def _check_bitwidths(bitwidth_adr: int, bitwidth_data: int) -> None:
+    if bitwidth_adr < 4:
+        raise ValueError("The address needs at least 4 bits for the control register")
+    if bitwidth_data not in (8, 16):
+        raise ValueError(
+            "Only a data bitwidth of 8 or 16 is supported (the header stores bitwidths with 5 bits)"
+        )
+
+
+def _replace_in_file(file: Path, pattern: str, value: str) -> None:
+    text, count = re.subn(pattern, rf"\g<1>{value}", file.read_text())
+    if not count:
+        raise ValueError(f"Setting {pattern} not found in {file}")
+    file.write_text(text)
+
+
+def _set_bitwidths(dest: Path, dest_tests: Path, board: str, interface: str, adr: int, data: int) -> None:
+    """Writing the bitwidths into the copied top module, test runner and testbenches"""
+    for name, value in (("TEST_ENV_ADR_WIDTH", adr), ("TEST_ENV_DATA_BITWIDTH", data)):
+        _replace_in_file(dest / "top_module.v", rf"({name} = )\d+", str(value))
+        _replace_in_file(dest_tests / f"{board}_test.py", rf'("{name}": )\d+', str(value))
+    for bench in (f"{interface}_echo_bench.py", f"{interface}_led_bench.py"):
+        _replace_in_file(dest_tests / bench, r"(BITS = )\(2, \d+, \d+\)", f"(2, {adr}, {data})")
 
 
 def _copy_cocotb_files(board: str, interface: str, dest_tests: Path) -> None:
@@ -44,7 +74,11 @@ def _copy_design_files(src_device: Path, src_common: Path, dest: Path) -> None:
 
 
 def copy_design_arty7_files(
-    dest: Path = _get_basic_path(), dest_tests: Path | None = None, makefile: Path | None = None
+    dest: Path = _get_basic_path(),
+    dest_tests: Path | None = None,
+    makefile: Path | None = None,
+    bitwidth_adr: int = DEFAULT_BITWIDTH_ADR,
+    bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
 ) -> None:
     """Function for copying the design files and the cocotb tests to test structures on FPGA (here: DevBoard Digilent Arty A7)
     :param dest:        Path with destination folder to copy all design files into
@@ -52,8 +86,12 @@ def copy_design_arty7_files(
                         [Default: folder `tests` next to the destination folder of the design files]
     :param makefile:    Path to the Makefile, in which DEVICE and PACKAGE of the board are selected
                         [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
+    :param bitwidth_adr:    Number of bits of the address field of a frame (at least 4)
+    :param bitwidth_data:   Number of bits of the data field of a frame (8 or 16)
     :return:            None
     """
+    _check_bitwidths(bitwidth_adr, bitwidth_data)
+    dest_tests = dest_tests if dest_tests is not None else dest.parent / "tests"
     path2device = _get_template_path() / "arty7"
     path2common = _get_template_path() / "common"
     _copy_design_files(
@@ -64,13 +102,18 @@ def copy_design_arty7_files(
     _copy_cocotb_files(
         board="arty7",
         interface="uart",
-        dest_tests=dest_tests if dest_tests is not None else dest.parent / "tests",
+        dest_tests=dest_tests,
     )
+    _set_bitwidths(dest, dest_tests, "arty7", "uart", bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="AMD", package="xc7a100tcsg324-1")
 
 
 def copy_design_env5_files(
-    dest: Path = _get_basic_path(), dest_tests: Path | None = None, makefile: Path | None = None
+    dest: Path = _get_basic_path(),
+    dest_tests: Path | None = None,
+    makefile: Path | None = None,
+    bitwidth_adr: int = DEFAULT_BITWIDTH_ADR,
+    bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
 ) -> None:
     """Function for copying the design files and the cocotb tests to test structures on FPGA (here: elasticAI.env5)
     :param dest:        Path with destination folder to copy all design files into
@@ -78,8 +121,12 @@ def copy_design_env5_files(
                         [Default: folder `tests` next to the destination folder of the design files]
     :param makefile:    Path to the Makefile, in which DEVICE and PACKAGE of the board are selected
                         [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
+    :param bitwidth_adr:    Number of bits of the address field of a frame (at least 4)
+    :param bitwidth_data:   Number of bits of the data field of a frame (8 or 16)
     :return:            None
     """
+    _check_bitwidths(bitwidth_adr, bitwidth_data)
+    dest_tests = dest_tests if dest_tests is not None else dest.parent / "tests"
     path2device = _get_template_path() / "env5"
     path2common = _get_template_path() / "common"
     _copy_design_files(
@@ -90,13 +137,18 @@ def copy_design_env5_files(
     _copy_cocotb_files(
         board="env5",
         interface="spi",
-        dest_tests=dest_tests if dest_tests is not None else dest.parent / "tests",
+        dest_tests=dest_tests,
     )
+    _set_bitwidths(dest, dest_tests, "env5", "spi", bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="AMD", package="xc7s50ftgb196-1")
 
 
 def copy_design_env6mini_files(
-    dest: Path = _get_basic_path(), dest_tests: Path | None = None, makefile: Path | None = None
+    dest: Path = _get_basic_path(),
+    dest_tests: Path | None = None,
+    makefile: Path | None = None,
+    bitwidth_adr: int = DEFAULT_BITWIDTH_ADR,
+    bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
 ) -> None:
     """Function for copying the design files and the cocotb tests to test structures on FPGA (here: elasticAI.env6-mini)
     :param dest:        Path with destination folder to copy all design files into
@@ -104,8 +156,12 @@ def copy_design_env6mini_files(
                         [Default: folder `tests` next to the destination folder of the design files]
     :param makefile:    Path to the Makefile, in which DEVICE and PACKAGE of the board are selected
                         [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
+    :param bitwidth_adr:    Number of bits of the address field of a frame (at least 4)
+    :param bitwidth_data:   Number of bits of the data field of a frame (8 or 16)
     :return:            None
     """
+    _check_bitwidths(bitwidth_adr, bitwidth_data)
+    dest_tests = dest_tests if dest_tests is not None else dest.parent / "tests"
     path2device = _get_template_path() / "env6_mini"
     path2common = _get_template_path() / "common"
     _copy_design_files(
@@ -116,8 +172,9 @@ def copy_design_env6mini_files(
     _copy_cocotb_files(
         board="env6_mini",
         interface="spi",
-        dest_tests=dest_tests if dest_tests is not None else dest.parent / "tests",
+        dest_tests=dest_tests,
     )
+    _set_bitwidths(dest, dest_tests, "env6_mini", "spi", bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="UP5K", package="sg48")
 
 

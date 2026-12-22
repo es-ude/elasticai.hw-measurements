@@ -3,6 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     29.01.2025 06:24:33
+// Last Change on:  22.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     SKELETON_RAM
 // Target Devices:  FPGA
@@ -22,32 +23,33 @@
 module SKELETON_RAM#(
     parameter integer BITWIDTH_IN = 12,
     parameter integer BITWIDTH_SYS = 16,
-    parameter integer BITWIDTH_HEAD = 26,
+    parameter integer BITWIDTH_HEAD = 32,
 	parameter integer BITWIDTH_ADR = 6
 )(
     input wire CLK_SYS,
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
+    input wire UPSTREAM_READY,
     input wire RnW,
-    input wire [BITWIDTH_ADR-'d1:0] ADR,
-    input wire [BITWIDTH_SYS-'d1:0] DATA_IN,
-    output wire [BITWIDTH_SYS-'d1:0] DATA_OUT,
-    output wire [BITWIDTH_HEAD-'d1:0] DATA_HEAD,
-    output wire RDY
+    input wire [BITWIDTH_ADR-1:0] ADR,
+    input wire [BITWIDTH_SYS-1:0] DATA_IN,
+    output wire [BITWIDTH_SYS-1:0] DATA_OUT,
+    output wire [BITWIDTH_HEAD-1:0] DATA_HEAD,
+    output wire DOWNSTREAM_READY
 );
 
 localparam integer BITWIDTH_OFFSET = BITWIDTH_SYS - BITWIDTH_IN;
 localparam integer NUM_POSITIONS = 2 ** BITWIDTH_ADR-'d4;
-assign DATA_HEAD = {4'd3, NUM_POSITIONS[5:0], NUM_POSITIONS[5:0], BITWIDTH_IN[4:0], BITWIDTH_IN[4:0]};
+assign DATA_HEAD = {4'd3, NUM_POSITIONS[8:0], NUM_POSITIONS[8:0], BITWIDTH_IN[4:0], BITWIDTH_IN[4:0]};
 
 wire en_module, we_module;
-wire [BITWIDTH_IN-'d1:0] ram_din, ram_dout;
+wire [BITWIDTH_IN-1:0] ram_din, ram_dout;
 assign en_module = EN && RSTN && !TRGG_START_CALC;
 assign we_module = !RnW;
 assign ram_din = DATA_IN[(BITWIDTH_SYS-'d1)-:BITWIDTH_IN];
 assign DATA_OUT = {ram_dout, {BITWIDTH_OFFSET{1'd0}}};
-assign RDY = 1'd1;
+assign DOWNSTREAM_READY = 1'd1;
 
 // --- DUT INTEGRATION (JUST REPLACE HERE)
 BRAM_SINGLE#(

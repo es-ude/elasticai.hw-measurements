@@ -1,4 +1,3 @@
-"""Cocotb helpers for simulating the Verilog designs (runner, pytest plugin, test data, stream interface).
-
-Copied from elasticai.creator.testing; import the submodules directly.
-"""
+from .cocotb_pytest import CocotbTestFixture as CocotbTestFixture
+from .cocotb_pytest import cocotb_test_fixture as cocotb_test_fixture
+from .cocotb_pytest import eai_testbench as eai_testbench

@@ -6,7 +6,7 @@ from typing import Any
 
 from cocotb_tools.runner import get_runner
 
-from elasticai.hw_measurements import get_path_to_project
+from elasticai.fpga_testing import get_path_to_project
 
 
 def run_cocotb_sim_for_src_dir(

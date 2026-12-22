@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from shutil import rmtree
 
-from elasticai.hw_measurements import get_path_to_project
+from elasticai.fpga_testing import get_path_to_project
 
 
 def build_report_folder_and_testdata(dut_name: str, testdata: dict) -> Path:

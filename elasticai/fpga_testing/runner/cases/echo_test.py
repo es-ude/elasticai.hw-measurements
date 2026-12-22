@@ -1,8 +1,15 @@
 from copy import deepcopy
 
+import pytest
+
 from elasticai.fpga_testing.runner.interface_runner_test import DummyRunner
 
-from .echo import DefaultSettingsEcho, ExperimentEcho, SettingsEcho
+from .echo import DefaultSettingsEcho, EchoCase, SettingsEcho
+
+
+@pytest.fixture(scope="module", autouse=True)
+def path(isolated_project) -> None:
+    """Own project folder in temp_test for the settings files"""
 
 
 def test_settings_waveform() -> None:
@@ -14,6 +21,8 @@ def test_settings_waveform() -> None:
     assert waveform.max() == 63895
 
 
-def test_echo_init() -> None:
-    dut = ExperimentEcho(device=DummyRunner, device_id=0)
-    assert dut.get_bitwidth_data == 8
+def test_echo_init_uses_header_without_changing_defaults() -> None:
+    case = EchoCase(device=DummyRunner(), slot=1)
+    assert case.header.bitwidth_output == 8
+    assert case.default_settings().bitwidth_data == 8
+    assert DefaultSettingsEcho.bitwidth_data == 16

@@ -1,19 +1,44 @@
+from dataclasses import dataclass
 from pathlib import Path
 
+from elasticai.fpga_testing import get_path_to_project
+from elasticai.fpga_testing._helper import YamlConfigHandler
 from elasticai.fpga_testing.definitions import ConfigurationID
 from elasticai.fpga_testing.runner.cases import (
-    run_echo_on_target,
-    run_filter_on_target,
-    run_math_on_target,
-    run_ram_test_on_target,
-    run_rom_test_on_target,
-)
-from elasticai.fpga_testing.runner.exp_runner import (
-    DefaultSettingsExp,
-    ExperimentSettings,
-    extract_available_structures_on_device,
+    EchoCase,
+    ExperimentCase,
+    FilterCase,
+    MathCase,
+    RamCase,
+    RomCase,
 )
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
+
+CASES: dict[ConfigurationID, type[ExperimentCase]] = {
+    ConfigurationID.Echo: EchoCase,
+    ConfigurationID.ROM_LUT: RomCase,
+    ConfigurationID.RAM: RamCase,
+    ConfigurationID.Math: MathCase,
+    ConfigurationID.Filters: FilterCase,
+}
+
+
+@dataclass(frozen=True)
+class ExperimentSettings:
+    """Class for handling the experiment
+    Attributes:
+        com_port:       String with COM port name
+        selected_dut:   List with the DUT types (ConfigurationID) for testing
+    """
+
+    com_port: str
+    selected_dut: list
+
+
+DefaultSettingsExp = ExperimentSettings(
+    com_port="AUTOCOM",
+    selected_dut=[1, 2],
+)
 
 
 def run_embedded_test(
@@ -21,39 +46,33 @@ def run_embedded_test(
     settings: ExperimentSettings = DefaultSettingsExp,
     show_plots: bool = True,
 ) -> list[Path]:
-    """Function for running the on-device test cases
+    """Function for running the on-device test cases of all DUTs on the device with a selected type
     :param device:              Device API to handle all test commands
-    :param settings:            ExperimentSettings object
+    :param settings:            ExperimentSettings object (used, if there is no settings file yet)
     :param show_plots:          If true, showing and blocking the results
     :return:                    List with Path to actual test saving folder
     """
-    test_available, test_to_run = extract_available_structures_on_device(device=device, settings=settings)
-    runnable_tests = list(set(test_available) & set(test_to_run))
+    settings = YamlConfigHandler(
+        yaml_template=settings,
+        path2yaml=get_path_to_project("config"),
+        yaml_name="Config_Exp",
+    ).get_class(ExperimentSettings)
+    dut = device(com_port=settings.com_port)
+
+    # The slot selects the skeleton in Verilog, its type (from the header) selects the test case
+    selected = [
+        (slot, config.dut_type)
+        for slot, config in dut.get_dut_configs().items()
+        if config.dut_type in settings.selected_dut
+    ]
+    for _, dut_type in selected:
+        if dut_type == ConfigurationID.Nothing:
+            raise ValueError("This testcase uses no structure - It is just disabling the environment")
+        if dut_type not in CASES:
+            raise NotImplementedError(f"No test case for DUT type {dut_type} available")
 
     list_paths = list()
-    for idx, run_skeleton in enumerate(runnable_tests):
-        do_plot = idx == len(runnable_tests) - 1 and show_plots
-
-        match run_skeleton:
-            case ConfigurationID.Nothing:
-                raise ValueError("This testcase uses no structure - It is just disabling the environment")
-            case ConfigurationID.Echo:
-                path = run_echo_on_target(device=device, device_id=run_skeleton, block_plot=do_plot)
-            case ConfigurationID.ROM_LUT:
-                path = run_rom_test_on_target(device=device, device_id=run_skeleton, block_plot=do_plot)
-            case ConfigurationID.RAM:
-                path = run_ram_test_on_target(device=device, device_id=run_skeleton, block_plot=do_plot)
-            case ConfigurationID.Math:
-                path = run_math_on_target(device=device, device_id=run_skeleton, block_plot=do_plot)
-            case ConfigurationID.Filters:
-                path = run_filter_on_target(device=device, device_id=run_skeleton, block_plot=do_plot)
-            case ConfigurationID.EventWindower:
-                raise NotImplementedError("Test Code for Event-Detection/Windowing is not implemented")
-            case ConfigurationID.CreatorDNN:
-                raise NotImplementedError("Test Code for elasticAI.creator DNNs is not implemented")
-            case ConfigurationID.ProcessingPipeline:
-                raise NotImplementedError("Test Code for End-To-End Processors is not implemented")
-            case _:
-                raise NotImplementedError("Use case is not available")
-        list_paths.append(path)
+    for idx, (slot, dut_type) in enumerate(selected):
+        case = CASES[ConfigurationID(dut_type)](device=dut, slot=slot)
+        list_paths.append(case.run(block_plot=show_plots and idx == len(selected) - 1))
     return list_paths

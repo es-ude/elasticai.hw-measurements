@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from elasticai.fpga_testing.definitions import ConfigurationDUT
@@ -56,7 +56,7 @@ class InterfaceRunner:
         self._handler.close()
 
     @contextmanager
-    def _connected(self) -> Iterator[None]:
+    def _connected(self) -> Generator[None]:
         """Opening the communication for one access, if it is not open yet"""
         was_active = self.is_active
         if not was_active:

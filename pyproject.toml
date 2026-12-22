@@ -16,6 +16,7 @@ keywords = [
   "test-on-hardware",
 ]
 dependencies = [
+  "cocotb>=2.0.1",
   "h5py>=3.14.0",
   "matplotlib>=3.10.3",
   "numpy>=2.2.2",
@@ -26,7 +27,6 @@ dependencies = [
   "rsinstrument>=1.90.0",
   "scipy>=1.15.3",
   "tqdm>=4.67.1",
-  "cocotb>=2.0.1",
 ]
 dynamic = ["version"]
 

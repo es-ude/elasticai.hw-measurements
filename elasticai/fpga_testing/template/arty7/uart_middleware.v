@@ -3,6 +3,7 @@
 // Engineer:        AE
 //
 // Create Date:     19.04.2023 21:15:14
+// Last Change on:  22.12.2026
 // Copied on: 	    §{date_copy_created}
 // Module Name:     UART FIFO Module for building complete communication protocols
 // Target Devices:  FPGA
@@ -35,24 +36,24 @@ module UART_MIDDLEWARE#(
     parameter integer BITWIDTH_CMDS = 2,
     parameter integer BITWIDTH_ADR = 6,
     parameter integer BITWIDTH_DATA = 16,
-    parameter integer BITWIDTH_HEAD = 32
+    parameter integer BITWIDTH_HEAD = 64
 )(
     // Global signals
     input wire                              CLK_SYS,
     input wire                              RSTN,
     // Control lines between middlware and FIFO
     input wire                              FIFO_RDY,
-    input wire [BITWIDTH* FIFO_SIZE-'d1:0]  FIFO_DIN,
-    output reg [BITWIDTH* FIFO_SIZE-'d1:0]  FIFO_DOUT,
+    input wire [BITWIDTH* FIFO_SIZE-1:0]    FIFO_DIN,
+    output reg [BITWIDTH* FIFO_SIZE-1:0]    FIFO_DOUT,
     // Output signals
     output reg                              LED_CONTROL,
     output wire                             DUT_DO_TEST,
     output reg [$clog2(NUM_DUT):0]          DUT_SEL,
-    output reg [BITWIDTH_DATA-'d1:0]        DUT_DIN,
-    input wire [BITWIDTH_DATA-'d1:0]        DUT_DOUT,
-    output reg [BITWIDTH_ADR-'d1:0]         DUT_ADR,
+    output reg [BITWIDTH_DATA-1:0]          DUT_DIN,
+    input wire [BITWIDTH_DATA-1:0]          DUT_DOUT,
+    output reg [BITWIDTH_ADR-1:0]           DUT_ADR,
     output reg                              DUT_RnW,
-    input wire [BITWIDTH_HEAD-'d1:0]        DUT_HEADER
+    input wire [BITWIDTH_HEAD-1:0]          DUT_HEADER
 );
     localparam REG_DUT_CNTL = 2'd0, REG_DUT_WR = 2'd1, REG_DUT_RD = 2'd2, REG_HEADER = 2'd3;
 
@@ -60,15 +61,15 @@ module UART_MIDDLEWARE#(
     reg [1:0] shift_test;
     reg trigger_test;
     wire do_update_data;
-    wire [BITWIDTH_CMDS-'d1:0] sel_cmds;
-    wire [BITWIDTH_ADR-'d1:0] sel_adr;
-    wire [BITWIDTH_DATA-'d1:0] sel_data;
+    wire [BITWIDTH_CMDS-1:0] sel_cmds;
+    wire [BITWIDTH_ADR-1:0] sel_adr;
+    wire [BITWIDTH_DATA-1:0] sel_data;
 
     // --- Slicing header information
     localparam NUM_HEAD_TRANSMISSION = 2**($clog2(BITWIDTH_HEAD) - $clog2(BITWIDTH_DATA));
-    wire [BITWIDTH_DATA-'d1:0] data_head_send [NUM_HEAD_TRANSMISSION-'d1:0];
+    wire [BITWIDTH_DATA-'d1:0] data_head_send [NUM_HEAD_TRANSMISSION-1:0];
     genvar i1;
-    for(i1 = 'd0; i1 < NUM_HEAD_TRANSMISSION; i1 = i1 + 'd1) begin
+    for(i1 = 0; i1 < NUM_HEAD_TRANSMISSION; i1 = i1 + 1) begin
         assign data_head_send[i1] = DUT_HEADER[i1* BITWIDTH_DATA+:BITWIDTH_DATA];
     end
 

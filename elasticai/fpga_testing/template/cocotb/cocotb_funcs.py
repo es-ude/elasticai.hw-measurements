@@ -22,6 +22,8 @@ async def start_clock_and_reset(dut, period_ns: int = PERIOD_CLK_NS) -> None:
     clk = clock_port(dut)
     clk.value = 0
     dut.RSTN.value = 0
+    if hasattr(dut, "UPSTREAM_READY"):
+        dut.UPSTREAM_READY.value = 0  # Input of the MCU (Arty A7: switch SW0)
     cocotb.start_soon(Clock(clk, period_ns, unit="ns").start())
     await clk_cycles(dut, 8)
     for idx in range(4):
@@ -33,17 +35,19 @@ async def start_clock_and_reset(dut, period_ns: int = PERIOD_CLK_NS) -> None:
 
 
 def build_frame(cmd: int, adr: int, data: int, bits: tuple[int, int, int]) -> str:
-    """Building a frame of the protocol (command, address, data) as bit string (MSB first)
+    """Building a frame of the protocol (command, address, data) as bit string (MSB first), filled with zeros in
+    front to complete bytes
     :param bits:    Number of bits of command, address and data"""
     bits_cmd, bits_adr, bits_data = bits
     frame = (cmd << (bits_adr + bits_data)) | (adr << bits_data) | data
-    return f"{frame:0{bits_cmd + bits_adr + bits_data}b}"
+    return f"{frame:0{8 * ((bits_cmd + bits_adr + bits_data + 7) // 8)}b}"
 
 
 def split_frame(frame: str, bits: tuple[int, int, int]) -> tuple[int, int, int]:
     """Splitting a frame of the protocol (bit string, MSB first) into command, address and data
     :param bits:    Number of bits of command, address and data"""
     bits_cmd, bits_adr, _ = bits
+    frame = frame[-sum(bits) :]  # Without the filling bits
     return (
         int(frame[:bits_cmd], 2),
         int(frame[bits_cmd : bits_cmd + bits_adr], 2),

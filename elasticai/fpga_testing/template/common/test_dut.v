@@ -1,43 +1,48 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Last Change on:  22.12.2026
+//////////////////////////////////////////////////////////////////////////////////
 module TEST_ENVIRONMENT#(
     parameter integer BITWIDTH_DATA = 16,
     parameter integer BITWIDTH_ADR = 6,
     parameter integer NUM_DUT = 1,
-    parameter integer NUM_BITS_HEADER = 32,
+    parameter integer NUM_BITS_HEADER = 64,
     parameter integer UINT_DATATYPE = 1
 )(
     input wire CLK,
     input wire RSTN,
     input wire START_FLAG,
+    input wire UPSTREAM_READY,
     input wire [$clog2(NUM_DUT):0] SEL,
-    input wire [BITWIDTH_ADR-'d1:0] ADR,
+    input wire [BITWIDTH_ADR-1:0] ADR,
     input wire RnW,
-    input wire [BITWIDTH_DATA-'d1:0] DATA_IN,
-    output wire [BITWIDTH_DATA-'d1:0] DATA_OUT,
-    output wire [NUM_BITS_HEADER-'d1:0] HEAD_INFO, 
+    input wire [BITWIDTH_DATA-1:0] DATA_IN,
+    output wire [BITWIDTH_DATA-1:0] DATA_OUT,
+    output wire [NUM_BITS_HEADER-1:0] HEAD_INFO,
     output wire RDY_FLAG
 );
 
-    localparam BITWIDTH_HEAD = NUM_BITS_HEADER - 'd6;
+    localparam BITWIDTH_HEAD = 32;
     //################## CONTROL LINES ################## 
-    wire [BITWIDTH_DATA-'d1:0] dout [NUM_DUT:0];
+    wire [BITWIDTH_DATA-1:0] dout [NUM_DUT:0];
     assign DATA_OUT = dout[SEL]; 
 
     wire [NUM_DUT:0] rdy_filt;
     assign RDY_FLAG = rdy_filt[SEL];
     
     //* This variable contains information about the module for read-in in Python 
+    //  The upper bits are zero, NUM_DUTS is followed by the 32 bit header (DATA_HEAD) of the selected DUT
     //  - NUM_DUTS (6-bits):        Total number of DUTs available in this function (automated added here)
     //  - DUT_TYPE (4-bits):        0 = Disabled, 1 = Echo, 2 = ROM, 3 = RAM, 4 = Math, 5 = Filter, 6 = Pre-Processing, 7 = elasticAI.creator,  8 = End-To-End Processor
-    //  - NUM_INPUTS (6-bits):      Number of used inputs
-    //  - NUM_OUTPUTS (6-bits):     Number of used outputs
+    //  - NUM_INPUTS (9-bits):      Number of used inputs
+    //  - NUM_OUTPUTS (9-bits):     Number of used outputs
     //  - BITWIDTH_IN (5-bits):     Bitwidth of input data
     //  - BITWIDTH_OUT (5-bits):    Bitwidth of output data
-    wire [NUM_BITS_HEADER-'d7:0] head_array [NUM_DUT:0];
-    assign HEAD_INFO = {NUM_DUT[5:0], head_array[SEL]};
+    wire [BITWIDTH_HEAD-'d1:0] head_array [NUM_DUT:0];
+    assign HEAD_INFO = {{(NUM_BITS_HEADER-BITWIDTH_HEAD-6){1'd0}}, NUM_DUT[5:0], head_array[SEL]};
 
     // SEL == 'd0 will be skipped!
     assign dout[0] = 'd0123;
-    assign head_array[0] = {4'd0, 6'd0, 6'd1, 5'd0, BITWIDTH_DATA[4:0]};
+    assign head_array[0] = {4'd0, 9'd0, 9'd1, 5'd0, BITWIDTH_DATA[4:0]};
     assign rdy_filt[0] = 1'd0; 
 
     // Unused DUT slots (SEL > 1) are tied to constant values
@@ -59,10 +64,11 @@ module TEST_ENVIRONMENT#(
         .RSTN(RSTN),
         .EN(SEL == 'd1),
         .TRGG_START_CALC(START_FLAG),
+        .UPSTREAM_READY(UPSTREAM_READY),
         .DATA_IN(DATA_IN),
         .DATA_OUT(dout[1]),
         .DATA_HEAD(head_array[1]),
-        .DATA_VALID(rdy_filt[1])
+        .DOWNSTREAM_READY(rdy_filt[1])
     );    
 
 endmodule

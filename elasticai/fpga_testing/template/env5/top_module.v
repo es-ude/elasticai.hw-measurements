@@ -1,3 +1,6 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Last Change on:  22.12.2026
+//////////////////////////////////////////////////////////////////////////////////
 module TOP_MODULE#(
     parameter integer TEST_ENV_CMDS_BITWIDTH = 2,
     parameter integer TEST_ENV_ADR_WIDTH = 6,
@@ -8,7 +11,8 @@ module TOP_MODULE#(
     input wire          RSTN,
     // --- General purpose I/O
     output wire         LED,
-    output wire         FPGA_BUSY,
+    output wire         DOWNSTREAM_READY,
+    input wire          UPSTREAM_READY,
     // --- UART Communication
     output wire         SPI_MISO,
     input wire          SPI_MOSI,
@@ -16,22 +20,32 @@ module TOP_MODULE#(
     input wire          SPI_CSN
 );
 
-	localparam SPI_BITWIDTH = TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH;
-    localparam TEST_HEAD_BITWIDTH = 32;
+	// Complete bytes are transferred, the unused bits in front of CMD are zero
+	localparam SPI_BITWIDTH = 8 * ((TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / 8);
+    localparam TEST_HEAD_BITWIDTH = 64;
     localparam integer NUM_DUT = 1;
     
     //Signals for SPI module
     wire spi_mod_rdy;
-    wire [SPI_BITWIDTH -'d1:0] data_spi_to_mid, data_mid_to_spi;    
+    wire [SPI_BITWIDTH-1:0] data_spi_to_mid, data_mid_to_spi;
     
     wire dut_start_flag, dut_rdy, dut_rnw;  
     wire [$clog2(NUM_DUT):0] dut_sel;
-    wire [TEST_ENV_ADR_WIDTH-'d1:0] dut_adr;
-    wire [TEST_ENV_DATA_BITWIDTH-'d1:0] dut_din, dut_dout;
-    wire [TEST_HEAD_BITWIDTH-'d1:0] dut_header;
+    wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
+    wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
+    wire [TEST_HEAD_BITWIDTH-1:0] dut_header;
     
     //Interface for Debugging modules  
-    assign FPGA_BUSY = !dut_rdy;
+    // --- Handshake with the MCU
+    // DOWNSTREAM_READY: the DUT is done (FPGA -> MCU)
+    // UPSTREAM_READY:   the receiver can take data (MCU -> FPGA)
+    reg [1:0] shift_upstream;
+    wire upstream_rdy;
+    always@(posedge CLK_SYS) begin
+        shift_upstream <= {shift_upstream[0], UPSTREAM_READY};
+    end
+    assign upstream_rdy = shift_upstream[1];
+    assign DOWNSTREAM_READY = dut_rdy;
     
     //##########################################################
     //UNTER-MODULE: DEVICE UNDER TEST    
@@ -45,6 +59,7 @@ module TOP_MODULE#(
         .CLK(CLK_SYS),
         .RSTN(RSTN),
         .START_FLAG(dut_start_flag),
+        .UPSTREAM_READY(upstream_rdy),
         .SEL(dut_sel),
         .ADR(dut_adr),
         .RnW(dut_rnw),

@@ -3,6 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     15.01.2025 15:54:21
+// Last Change on:  22.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     SKELETON_ROM
 // Target Devices:  FPGA
@@ -20,22 +21,23 @@
 module SKELETON_ROM#(
     parameter integer BITWIDTH_IN = 16,
     parameter integer BITWIDTH_SYS = 16,
-    parameter integer BITWIDTH_HEAD = 26
+    parameter integer BITWIDTH_HEAD = 32
 )(
     input wire CLK_SYS,
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
-    input wire [BITWIDTH_SYS-'d1:0] DATA_IN,
-    output wire [BITWIDTH_SYS-'d1:0] DATA_OUT,
-    output wire [BITWIDTH_HEAD-'d1:0] DATA_HEAD,
-    output wire RDY
+    input wire UPSTREAM_READY,
+    input wire [BITWIDTH_SYS-1:0] DATA_IN,
+    output wire [BITWIDTH_SYS-1:0] DATA_OUT,
+    output wire [BITWIDTH_HEAD-1:0] DATA_HEAD,
+    output wire DOWNSTREAM_READY
 );
 
 localparam integer BITWIDTH_OFFSET = BITWIDTH_SYS - BITWIDTH_IN;
-assign DATA_HEAD = {4'd2, 6'd0, 6'd21, 5'd0, BITWIDTH_IN[4:0]};
+assign DATA_HEAD = {4'd2, 9'd0, 9'd21, 5'd0, BITWIDTH_IN[4:0]};
 
-wire [BITWIDTH_IN-'d1:0] dout_rom;
+wire [BITWIDTH_IN-1:0] dout_rom;
 assign DATA_OUT = {dout_rom, {BITWIDTH_OFFSET{1'd0}}};
 
 wire din_rom;
@@ -48,7 +50,7 @@ LUT_WVF_GEN0 DUT(
     .EN(din_rom),
     .TRGG_CNT_FLAG(TRGG_START_CALC),
     .LUT_VALUE(dout_rom),
-    .LUT_END(RDY)
+    .LUT_END(DOWNSTREAM_READY)
 );
 
 endmodule

@@ -1,7 +1,9 @@
+//////////////////////////////////////////////////////////////////////////////////
+// Last Change on:  22.12.2026
+//////////////////////////////////////////////////////////////////////////////////
 // UART_CNT_BAUDRATE = 216 --> UART_BAUD = 115.200
 module TOP_MODULE#(
     parameter integer UART_CNT_BAUDRATE = 216,
-    parameter integer UART_FIFO_BYTE_SIZE = 3,
     parameter integer TEST_ENV_CMDS_BITWIDTH = 2,
     parameter integer TEST_ENV_ADR_WIDTH = 6,
     parameter integer TEST_ENV_DATA_BITWIDTH = 16
@@ -11,29 +13,42 @@ module TOP_MODULE#(
     input wire          RSTN,
     // --- General purpose I/O
     output wire [3:0]   LED,
+    input wire          UPSTREAM_READY,     // Switch SW0
     // --- UART Communication
     output wire         UART_TX,
     input wire          UART_RX
 );
-    localparam TEST_HEAD_BITWIDTH = 32;
+    localparam TEST_HEAD_BITWIDTH = 64;
     localparam UART_BITWIDTH = 8;
+    // Complete bytes are transferred, the unused bits in front of CMD are zero
+    localparam integer UART_FIFO_BYTE_SIZE = (TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / UART_BITWIDTH;
     localparam integer NUM_DUT = 1;
     
     //Signals for UART module
     wire uart_mod_rdy, uart_mod_start;
-    wire [UART_BITWIDTH-'d1:0] data_uart_to_fifo, data_fifo_to_uart;
+    wire [UART_BITWIDTH-1:0] data_uart_to_fifo, data_fifo_to_uart;
     
     wire uart_fifo_rdy;
-    wire [UART_BITWIDTH*UART_FIFO_BYTE_SIZE -'d1:0] data_fifo_to_mid, data_mid_to_fifo;
+    wire [UART_BITWIDTH*UART_FIFO_BYTE_SIZE-1:0] data_fifo_to_mid, data_mid_to_fifo;
     
     wire dut_start_flag, dut_rdy, dut_rnw;  
     wire [$clog2(NUM_DUT):0] dut_sel;
-    wire [TEST_ENV_ADR_WIDTH-'d1:0] dut_adr;
-    wire [TEST_ENV_DATA_BITWIDTH-'d1:0] dut_din, dut_dout;
-    wire [TEST_HEAD_BITWIDTH-'d1:0] dut_header;
+    wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
+    wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
+    wire [TEST_HEAD_BITWIDTH-1:0] dut_header;
     
-    //Interface for Debugging modules  
-    assign LED[3:1] = {dut_rdy, dut_sel[0], dut_start_flag};
+    // --- Handshake, shown on the LEDs (no MCU on this board)
+    // LED[3]: DOWNSTREAM_READY, the DUT is done
+    // LED[2]: UPSTREAM_READY, the receiver can take data. Without a MCU it is set with the switch SW0
+    reg [1:0] shift_upstream;
+    wire upstream_rdy;
+    always@(posedge CLK_SYS) begin
+        shift_upstream <= {shift_upstream[0], UPSTREAM_READY};
+    end
+    assign upstream_rdy = shift_upstream[1];
+
+    //Interface for Debugging modules
+    assign LED[3:1] = {dut_rdy, upstream_rdy, dut_start_flag};
     
     //##########################################################
     //UNTER-MODULE: DEVICE UNDER TEST    
@@ -47,6 +62,7 @@ module TOP_MODULE#(
         .CLK(CLK_SYS),
         .RSTN(RSTN),
         .START_FLAG(dut_start_flag),
+        .UPSTREAM_READY(upstream_rdy),
         .SEL(dut_sel),
         .ADR(dut_adr),
         .RnW(dut_rnw),

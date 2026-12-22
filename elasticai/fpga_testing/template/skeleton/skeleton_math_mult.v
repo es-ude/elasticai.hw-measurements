@@ -3,6 +3,7 @@
 // Engineer:        AE
 //
 // Create Date:     11.06.2026, 22:04,43
+// Last Change on:  22.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     SKELETON_MATH_MULT
 // Target Devices:  FPGA
@@ -22,19 +23,20 @@
 module SKELETON_MATH_MULT#(
     parameter integer BITWIDTH_IN = 8,
     parameter integer BITWIDTH_SYS = 16,
-    parameter integer BITWIDTH_HEAD = 26,
+    parameter integer BITWIDTH_HEAD = 32,
     parameter integer BITWIDTH_ADR = 6
 )(
     input wire CLK_SYS,
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
+    input wire UPSTREAM_READY,
     input wire RnW,
     input wire [BITWIDTH_ADR-'d1:0] ADR,
     input wire [BITWIDTH_SYS-'d1:0] DATA_IN,
     output wire [BITWIDTH_SYS-'d1:0] DATA_OUT,
     output wire [BITWIDTH_HEAD-'d1:0] DATA_HEAD,
-    output wire RDY
+    output wire DOWNSTREAM_READY
 );
 
 localparam integer WAIT_CYC_MULT = 1;
@@ -45,17 +47,17 @@ localparam integer NUM_MULT = 1;
 localparam integer SIZE_INPUT = 1;
 localparam integer SIZE_OUTPUT = 1;
 
-assign DATA_HEAD = {4'd4, SIZE_INPUT[5:0], SIZE_OUTPUT[5:0], BITWIDTH_IN[4:0], BITWIDTH_OUT[4:0]};
+assign DATA_HEAD = {4'd4, SIZE_INPUT[8:0], SIZE_OUTPUT[8:0], BITWIDTH_IN[4:0], BITWIDTH_OUT[4:0]};
 
 // --- Control lines
 reg run_test;
 reg [$clog2(WAIT_CYC_MULT):0] cnt_mult_wait;
 
-reg [BITWIDTH_IN-'d1:0] data_dut [SIZE_INPUT-'d1:0];
+reg [BITWIDTH_IN-1:0] data_dut [SIZE_INPUT-1:0];
 
-reg [SIZE_OUTPUT*BITWIDTH_OUT-'d1:0] pipe_dut_out;
-wire signed [SIZE_OUTPUT*BITWIDTH_OUT-'d1:0] data_mul;
-assign RDY = ~run_test;
+reg [SIZE_OUTPUT*BITWIDTH_OUT-1:0] pipe_dut_out;
+wire signed [SIZE_OUTPUT*BITWIDTH_OUT-1:0] data_mul;
+assign DOWNSTREAM_READY = ~run_test;
 
 // --- Converting data
 if((BITWIDTH_SYS-BITWIDTH_OUT) > 0) begin
@@ -71,7 +73,7 @@ always@(posedge CLK_SYS) begin
         run_test <= 1'd0;
         cnt_mult_wait <= 'd0;
         pipe_dut_out <= 'd0;
-        for(i0 = 'd0; i0 < SIZE_INPUT; i0 = i0 + 'd1) begin
+        for(i0 = 0; i0 < SIZE_INPUT; i0 = i0 + 1) begin
             data_dut[i0] <= 'd0;
         end
     end else begin

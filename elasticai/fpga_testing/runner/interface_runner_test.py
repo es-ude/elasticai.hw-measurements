@@ -86,7 +86,9 @@ def test_get_dut_config_opens_and_closes() -> None:
     dut, handler = create_runner()
     dut.get_dut_config(1)
     assert not handler.active
-    assert handler.sent == b"\x02\x00\x02\xc1\x00\x00\xc0\x00\x00\xc0\x00\x00"
+    # Selection of the DUT, the four words of the 64 bit header (high word first) and one frame for the delay
+    words = b"".join(bytes((0xC0 + adr, 0x00, 0x00)) for adr in [3, 2, 1, 0, 0])
+    assert handler.sent == b"\x02\x00\x02" + words
 
 
 def test_get_dut_config_keeps_open_connection() -> None:

@@ -15,13 +15,11 @@
 // Improvements:    None
 // Parameters:      BITWIDTH_IN     --> Bitwidth of input data
 //                  BITWIDTH_SYS    --> Bitwidth of data bus on device
-//                  BITWIDTH_HEAD   --> Bitwidth of metadata (skeleton properties)
 //////////////////////////////////////////////////////////////////////////////////
 
 module SKELETON_ROM#(
     parameter integer BITWIDTH_IN = 16,
-    parameter integer BITWIDTH_SYS = 16,
-    parameter integer BITWIDTH_HEAD = 32
+    parameter integer BITWIDTH_SYS = 16
 )(
     input wire CLK_SYS,
     input wire RSTN,
@@ -30,12 +28,16 @@ module SKELETON_ROM#(
     input wire UPSTREAM_READY,
     input wire [BITWIDTH_SYS-1:0] DATA_IN,
     output wire [BITWIDTH_SYS-1:0] DATA_OUT,
-    output wire [BITWIDTH_HEAD-1:0] DATA_HEAD,
+    output wire [37:0] DATA_HEAD,
+    output wire [63:0] DATA_ID,
     output wire DOWNSTREAM_READY
 );
 
 localparam integer BITWIDTH_OFFSET = BITWIDTH_SYS - BITWIDTH_IN;
-assign DATA_HEAD = {4'd2, 9'd0, 9'd21, 5'd0, BITWIDTH_IN[4:0]};
+assign DATA_HEAD = {4'd2, 12'd0, 12'd21, 5'd0, BITWIDTH_IN[4:0]};
+// Set by update_skeleton_ids() (hash of this file and the modules it uses)
+localparam [63:0] SKELETON_ID = 64'h0000_0000_0000_0000;
+assign DATA_ID = SKELETON_ID;
 
 wire [BITWIDTH_IN-1:0] dout_rom;
 assign DATA_OUT = {dout_rom, {BITWIDTH_OFFSET{1'd0}}};

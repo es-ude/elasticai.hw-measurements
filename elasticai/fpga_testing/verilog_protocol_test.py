@@ -54,7 +54,15 @@ def test_split() -> None:
 @pytest.mark.parametrize("bitwidth_data", [8, 16, 32])
 @pytest.mark.parametrize("num_delay", [0, 1, 3])
 def test_header_request_and_decode(bitwidth_data: int, num_delay: int) -> None:
-    header = (3 << 32) | (2 << 28) | (400 << 19) | (300 << 10) | (12 << 5) | 14
+    header = (
+        (0xFEDC_BA98_7654_3210 << 64)
+        | (3 << 38)
+        | (2 << 34)
+        | (4000 << 22)
+        | (3000 << 10)
+        | (12 << 5)
+        | 14
+    )
     protocol = VerilogProtocol(bitwidth_data=bitwidth_data)
     frames = protocol.split(protocol.header_request(1, num_delay))
     assert frames[0] == protocol.select_dut(1)
@@ -65,5 +73,6 @@ def test_header_request_and_decode(bitwidth_data: int, num_delay: int) -> None:
         adr = (int.from_bytes(frame, "big") >> bitwidth_data) % 2**protocol.bitwidth_adr
         answer.append(protocol.write(adr, (header >> (adr * bitwidth_data)) % 2**bitwidth_data))
     result = protocol.decode_header(b"".join(answer[: len(frames)]), num_delay)
-    assert (result.num_duts, result.dut_type, result.num_inputs) == (3, 2, 400)
-    assert (result.num_outputs, result.bitwidth_input, result.bitwidth_output) == (300, 12, 14)
+    assert (result.num_duts, result.dut_type, result.num_inputs) == (3, 2, 4000)
+    assert (result.num_outputs, result.bitwidth_input, result.bitwidth_output) == (3000, 12, 14)
+    assert result.dut_id == 0xFEDC_BA98_7654_3210

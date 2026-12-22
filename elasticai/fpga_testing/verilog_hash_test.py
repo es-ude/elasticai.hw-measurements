@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from .verilog_hash import calculate_verilog_hash
+from .verilog_hash import calculate_verilog_hash, update_skeleton_ids
 
 MODULE = """module A#(
     parameter integer WIDTH = 8
@@ -94,3 +94,36 @@ def test_folder_without_verilog_files_raises(tmp_path: Path) -> None:
 def test_missing_folder_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         calculate_verilog_hash(tmp_path / "missing")
+
+
+SKELETON = """module SKELETON_X(
+    output wire [31:0] DATA_HEAD,
+    output wire [63:0] DATA_ID
+);
+    assign DATA_HEAD = {4'd5, 28'd0};
+    localparam [63:0] SKELETON_ID = 64'h0000_0000_0000_0000;
+    assign DATA_ID = SKELETON_ID;
+    A dut();
+endmodule
+"""
+
+
+def test_skeleton_id_depends_on_the_used_modules_only(tmp_path: Path) -> None:
+    folder = write(
+        tmp_path, {"skeleton.v": SKELETON, "a.v": MODULE, "other.v": MODULE.replace("A#", "B#")}
+    )
+    first = update_skeleton_ids(folder)[folder / "skeleton.v"]
+    assert f"64'h{first:016X};" in (folder / "skeleton.v").read_text()
+    assert update_skeleton_ids(folder)[folder / "skeleton.v"] == first
+
+    write(folder, {"other.v": MODULE.replace("A#", "B#").replace("= 8", "= 9")})
+    assert update_skeleton_ids(folder)[folder / "skeleton.v"] == first
+    write(folder, {"a.v": MODULE.replace("= 8", "= 9")})
+    assert update_skeleton_ids(folder)[folder / "skeleton.v"] != first
+
+
+def test_echo_skeleton_keeps_its_fixed_id(tmp_path: Path) -> None:
+    echo = SKELETON.replace("4'd5", "4'd1")
+    folder = write(tmp_path, {"skeleton.v": echo})
+    assert update_skeleton_ids(folder) == {}
+    assert (folder / "skeleton.v").read_text() == echo

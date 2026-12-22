@@ -17,7 +17,6 @@
 //                  BITWIDTH_ADR    --> Number of bits for address width
 //                  BITWIDTH_CMDS   --> Number of bits for commando
 //                  BITWIDTH        --> BITWIDTH FOR DATA TRANSMISSION
-//                  BITWIDTH_HEAD   --> Number of bits for processing DUT skeleton header information
 //////////////////////////////////////////////////////////////////////////////////
 // Example of the implemented data structure
 // ------------------------------- DATA FRAME -----------------------------------------------------------------------
@@ -33,8 +32,7 @@ module SPI_MIDDLEWARE#(
     parameter integer BITWIDTH = 24,
     parameter integer BITWIDTH_CMDS = 2,
     parameter integer BITWIDTH_ADR = 6,
-    parameter integer BITWIDTH_DATA = 16,
-    parameter integer BITWIDTH_HEAD = 64
+    parameter integer BITWIDTH_DATA = 16
 )(
     // Global signals
     input wire                              CLK_SYS,
@@ -51,7 +49,7 @@ module SPI_MIDDLEWARE#(
     input wire [BITWIDTH_DATA-1:0]          DUT_DOUT,
     output reg [BITWIDTH_ADR-1:0]           DUT_ADR,
     output reg                              DUT_RnW,
-    input wire [BITWIDTH_HEAD-1:0]          DUT_HEADER
+    input wire [127:0]          DUT_HEADER
 );
     localparam REG_DUT_CNTL = 2'd0, REG_DUT_WR = 2'd1, REG_DUT_RD = 2'd2, REG_HEADER = 2'd3;
 
@@ -64,7 +62,7 @@ module SPI_MIDDLEWARE#(
     wire [BITWIDTH_DATA-1:0] sel_data;
 
     // --- Slicing header information
-    localparam NUM_HEAD_TRANSMISSION = 2**($clog2(BITWIDTH_HEAD) - $clog2(BITWIDTH_DATA));
+    localparam NUM_HEAD_TRANSMISSION = 128 / BITWIDTH_DATA;
     wire [BITWIDTH_DATA-'d1:0] data_head_send [NUM_HEAD_TRANSMISSION-'d1:0];
     genvar i1;
     for(i1 = 0; i1 < NUM_HEAD_TRANSMISSION; i1 = i1 + 1) begin

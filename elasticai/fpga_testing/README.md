@@ -118,7 +118,7 @@ run_cocotb_sim_for_src_dir(
 
 
 ## Test structures (skeletons) on the device
-The file `test_dut.v` (module `TEST_ENVIRONMENT`) is copied together with the design. It connects the protocol of the board with the DUT slots and delivers a 64 bit header per DUT, which is read by `get_dut_config`: the number of DUTs (6 bit) followed by the 32 bit `DATA_HEAD` of the skeleton (DUT type 4 bit, number of inputs and outputs 9 bit each, their bitwidths 5 bit each). The upper bits are zero. The template contains the Echo skeleton in slot 1 (`SKELETON_ECHO`). All other slots are unused.
+The file `test_dut.v` (module `TEST_ENVIRONMENT`) is copied together with the design. It connects the protocol of the board with the DUT slots and delivers a 128 bit header per DUT, which is read by `get_dut_config`. The upper 64 bit are the ID of the skeleton (`DATA_ID`). The lower 64 bit hold the number of DUTs (6 bit) and the 38 bit `DATA_HEAD` of the skeleton (DUT type 4 bit, number of inputs and outputs 12 bit each, their bitwidths 5 bit each), the bits above are zero. The template contains the Echo skeleton in slot 1 (`SKELETON_ECHO`). All other slots are unused.
 
 Further skeletons are copied into a folder with `copy_skeleton`. The file is named `skeleton_<name>_<id>.v`. It has to be instantiated in `test_dut.v` as the next DUT:
 ```python
@@ -127,6 +127,23 @@ from elasticai.fpga_testing.copy_design import TargetsSkeleton, copy_skeleton
 
 copy_skeleton(name=TargetsSkeleton.FILTER, num_id=2, dest=Path("designs/dut"))
 ```
+### ID of a skeleton
+Each skeleton has a 64 bit ID, which is returned by `get_dut_config(slot).dut_id`:
+
+| DUT type          | ID                                             |
+|-------------------|------------------------------------------------|
+| 0 (unused slot)   | `0x00000000DEADBEEF`                           |
+| 1 (echo)          | `0x0000000001234567`                           |
+| all other types   | hash of the skeleton and the modules it uses   |
+
+The hash is written into `localparam SKELETON_ID` of the skeletons with `update_skeleton_ids`. Call it after adding your DUT and before building the bitstream. Without this call the ID is 0. All used modules have to lie in the given folder:
+```python
+from pathlib import Path
+from elasticai.fpga_testing.verilog_hash import update_skeleton_ids
+
+update_skeleton_ids(Path("designs"))
+```
+
 Available skeletons: `FILTER`, `ROM`, `RAM`, `MATH_MULT` and `MATH_MAC`. The DUT type in the header decides which test case runs on the device (`ConfigurationID`):
 
 | DUT type | ID | Test case on the computer (`runner/cases`) |
@@ -211,7 +228,7 @@ protocol.write(adr=3, data=-2, is_signed=True)
 protocol.read(adr=3)
 protocol.parse(answer_frame, is_signed=True)
 ```
-The bitwidths can be passed to `InterfaceRunner` as well. Reading the header of a DUT (64 bit) needs a `bitwidth_data` which divides 64 (e.g. 8, 16 or 32). The Verilog templates and the test cases are tested with the default values only.
+The bitwidths can be passed to `InterfaceRunner` as well. Reading the header of a DUT (128 bit) needs a `bitwidth_data` which divides 128 (e.g. 8, 16 or 32). The Verilog templates and the test cases are tested with the default values only.
 
 ### Checking the implementation
 1. Create the classes from the template and fill the methods of the handler.

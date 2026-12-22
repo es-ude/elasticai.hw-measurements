@@ -31,6 +31,7 @@ class ConfigurationDUT:
         num_duts:           Number of DUTs implemented on the device
         num_outputs:        number of output samples
         num_inputs:         number of input samples
+        dut_id:             64 bit ID of the skeleton
     """
 
     bitwidth_input: int
@@ -39,6 +40,7 @@ class ConfigurationDUT:
     num_duts: int
     num_outputs: int
     num_inputs: int
+    dut_id: int = 0
 
     @property
     def get_dut_name(self) -> str:

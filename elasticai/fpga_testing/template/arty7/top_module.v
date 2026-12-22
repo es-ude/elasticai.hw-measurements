@@ -1,6 +1,13 @@
 //////////////////////////////////////////////////////////////////////////////////
+// Company:         University of Duisburg-Essen, Intelligent Embedded Systems Lab
+// Engineer:        AE
+//
+// Create Date:     19.04.2023 21:15:14
 // Last Change on:  22.12.2026
+// Copied on: 	    §{date_copy_created}
+// Module Name:     TOP-MODULE for Art7-FPGA
 //////////////////////////////////////////////////////////////////////////////////
+
 // UART_CNT_BAUDRATE = 216 --> UART_BAUD = 115.200
 module TOP_MODULE#(
     parameter integer UART_CNT_BAUDRATE = 216,
@@ -18,7 +25,6 @@ module TOP_MODULE#(
     output wire         UART_TX,
     input wire          UART_RX
 );
-    localparam TEST_HEAD_BITWIDTH = 64;
     localparam UART_BITWIDTH = 8;
     // Complete bytes are transferred, the unused bits in front of CMD are zero
     localparam integer UART_FIFO_BYTE_SIZE = (TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / UART_BITWIDTH;
@@ -35,7 +41,7 @@ module TOP_MODULE#(
     wire [$clog2(NUM_DUT):0] dut_sel;
     wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
     wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
-    wire [TEST_HEAD_BITWIDTH-1:0] dut_header;
+    wire [127:0] dut_header;
     
     // --- Handshake, shown on the LEDs (no MCU on this board)
     // LED[3]: DOWNSTREAM_READY, the DUT is done
@@ -56,7 +62,6 @@ module TOP_MODULE#(
         .NUM_DUT(NUM_DUT),
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH), 
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH),
-        .NUM_BITS_HEADER(TEST_HEAD_BITWIDTH), 
         .UINT_DATATYPE(1'd1)
     ) DUT(
         .CLK(CLK_SYS),
@@ -109,7 +114,6 @@ module TOP_MODULE#(
         .BITWIDTH_CMDS(TEST_ENV_CMDS_BITWIDTH),
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH),
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH),
-        .BITWIDTH_HEAD(TEST_HEAD_BITWIDTH),
         .NUM_DUT(NUM_DUT)
     ) MIDDLEWARE(
         .CLK_SYS(CLK_SYS),

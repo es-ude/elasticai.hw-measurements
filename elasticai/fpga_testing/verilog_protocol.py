@@ -5,7 +5,7 @@ from math import ceil
 from elasticai.fpga_testing.definitions import ConfigurationDUT, ProtocolRegisterID
 
 BITWIDTH_CMD = 2
-BITWIDTH_HEADER = 64
+BITWIDTH_HEADER = 128
 
 
 class _ControlAddress(IntEnum):
@@ -174,10 +174,11 @@ class VerilogProtocol:
         for frame in self.split(answer)[start : start + BITWIDTH_HEADER // self.bitwidth_data]:
             value = (value << self.bitwidth_data) | self.parse(frame)  # High word first
         return ConfigurationDUT(
-            num_duts=(value >> 32) & 0x3F,
-            dut_type=(value >> 28) & 0x0F,
-            num_inputs=(value >> 19) & 0x1FF,
-            num_outputs=(value >> 10) & 0x1FF,
+            num_duts=(value >> 38) & 0x3F,
+            dut_type=(value >> 34) & 0x0F,
+            num_inputs=(value >> 22) & 0xFFF,
+            num_outputs=(value >> 10) & 0xFFF,
             bitwidth_input=(value >> 5) & 0x1F,
             bitwidth_output=value & 0x1F,
+            dut_id=value >> 64,
         )

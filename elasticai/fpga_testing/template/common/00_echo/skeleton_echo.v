@@ -14,12 +14,10 @@
 // State: 	        Works! (System Test done: 16.01.2025)
 // Improvements:    None
 // Parameters:      BITWIDTH_SYS --> Bitwidth of data bus on device
-//                  BITWIDTH_HEAD --> Bitwidth of metadata (skeleton properties)
 //////////////////////////////////////////////////////////////////////////////////
 
 module SKELETON_ECHO#(
-    parameter integer BITWIDTH_SYS = 16,
-    parameter integer BITWIDTH_HEAD = 32
+    parameter integer BITWIDTH_SYS = 16
 )(
     input wire CLK_SYS,
     input wire RSTN,
@@ -28,12 +26,16 @@ module SKELETON_ECHO#(
     input wire UPSTREAM_READY,
     input wire [BITWIDTH_SYS-1:0] DATA_IN,
     output reg [BITWIDTH_SYS-1:0] DATA_OUT,
-    output wire [BITWIDTH_HEAD-1:0] DATA_HEAD,
+    output wire [37:0] DATA_HEAD,
+    output wire [63:0] DATA_ID,
     output wire DOWNSTREAM_READY
 );
 
     reg first_run_done;
-    assign DATA_HEAD = {4'd1, 9'd1, 9'd1, BITWIDTH_SYS[4:0], BITWIDTH_SYS[4:0]};
+    assign DATA_HEAD = {4'd1, 12'd1, 12'd1, BITWIDTH_SYS[4:0], BITWIDTH_SYS[4:0]};
+    // Fixed ID of the echo skeleton
+    localparam [63:0] SKELETON_ID = 64'h0000_0000_0123_4567;
+    assign DATA_ID = SKELETON_ID;
     assign DOWNSTREAM_READY = first_run_done && !TRGG_START_CALC;
 
     // --- Control lines

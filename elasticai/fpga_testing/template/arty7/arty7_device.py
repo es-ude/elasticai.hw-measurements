@@ -1,9 +1,8 @@
-"""Running the on-device tests on an own board (here: Arty A7 with UART). Two things are needed:
+"""Running the on-device tests on the Digilent Arty A7 (design of copy_design_arty7_files) over its serial port.
 
-1. HandlerUSB:  Sending and receiving bytes. Replace it with the interface of your board.
-2. DeviceArty7: Connecting the handler with InterfaceRunner and setting the delay of the answers.
+    uv run python arty7_device.py
 
-The protocol of the FPGA is handled by the package, you do not have to implement it.
+The bitstream has to be loaded into the FPGA before. The protocol of the FPGA is handled by the package.
 """
 
 import serial
@@ -11,8 +10,12 @@ from serial.tools import list_ports
 
 from elasticai.fpga_testing import InterfaceHandler, InterfaceRunner, run_embedded_test
 
+# Have to match the design, copy_design writes them
+BITWIDTH_ADR = 6
+BITWIDTH_DATA = 16
 
-class HandlerUSB(InterfaceHandler):
+
+class _HandlerUSB(InterfaceHandler):
     """Transmission over a serial port"""
 
     def __init__(self, com_port: str = "AUTOCOM", baudrate: int = 115200) -> None:
@@ -53,10 +56,10 @@ class DeviceArty7(InterfaceRunner):
         :param num_delay_messages:  Number of frames which the answer of the FPGA is delayed
         """
         super().__init__(
-            handler=HandlerUSB(com_port),
+            handler=_HandlerUSB(com_port),
             num_delay_messages=num_delay_messages,
-            bitwidth_adr=6,
-            bitwidth_data=16
+            bitwidth_adr=BITWIDTH_ADR,
+            bitwidth_data=BITWIDTH_DATA,
         )
 
 

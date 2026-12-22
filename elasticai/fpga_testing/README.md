@@ -6,7 +6,7 @@ This is also part of the elasticAI ecosystem for deploying deep learning techniq
 | Module | Content |
 |--------|---------|
 | `elasticai.fpga_testing.copy_design` | Functions for copying the design files, the cocotb tests and the skeletons of a board into your project |
-| `elasticai.fpga_testing.runner` | Test routines for running the test cases on a device (`run_embedded_test`) and the interface `InterfaceRunner` for the device API |
+| `elasticai.fpga_testing.runner` | Test routines for running the test cases on a device (`run_embedded_test`) and the interface for the device API (`InterfaceHandler`, `InterfaceRunner`) |
 | `elasticai.fpga_testing.simulation` | cocotb helpers for simulating Verilog code (`cocotb_runner`, `cocotb_pytest`, `cocotb_stream`, ...), copied from `elasticai.creator.testing` |
 | `elasticai.fpga_testing.arithmetic` | Fixed-point parameters, arithmetic and conversion into binary/decimal/hex strings (`FxpParams`, `FxpArithmetic`, `FxpConverter`) |
 | `elasticai.fpga_testing.verilog_hash` | `calculate_verilog_hash(folder)`: 64-bit hash of all Verilog files of a folder, independent of comments and white space |
@@ -106,103 +106,94 @@ copy_skeleton(name=TargetsSkeleton.FILTER, num_id=2, dest=Path("designs/dut"))
 ```
 Available skeletons: `FILTER`, `ROM`, `RAM`, `MATH_MULT` and `MATH_MAC`. The DUT type in the header decides which test case runs on the device (`ConfigurationID`):
 
-| DUT type | ID | Test case on the computer |
+| DUT type | ID | Test case on the computer (`runner/cases`) |
 |----------|----|---------------------------|
-| Echo | 1 | `run_echo_on_target` |
-| ROM (LUT) | 2 | `run_rom_test_on_target` |
-| RAM | 3 | `run_ram_test_on_target` |
-| Math | 4 | `run_math_on_target` |
-| Filters | 5 | `run_filter_on_target` (Bode plot) |
+| Echo | 1 | `EchoCase` |
+| ROM (LUT) | 2 | `RomCase` |
+| RAM | 3 | `RamCase` |
+| Math | 4 | `MathCase` |
+| Filters | 5 | `FilterCase` (Bode plot) |
 | Event windower, elasticAI.creator DNN, processing pipeline | 6 - 8 | not implemented (raise `NotImplementedError`) |
 
 ## Running the tests on the device
-`run_embedded_test(device=MyDevice)` (see below for the device class) reads the header of all DUTs and runs the test cases of those DUTs, which are available on the device and are listed in `selected_dut` of the file `config/Config_Exp.yaml`. The file contains `com_port` (`AUTOCOM` as default) and `selected_dut`. It is created with default values at the first run, as well as the settings of each test case (`config/Config_<id>_<case>.yaml`). The folder `config` and the folder `runs` are created by `init_project_folder()`. The results of each run are saved in `runs/<date>_<time>_<case>_<id>`: the plots and the data as HDF5 file `results_<case>.h5` (with the settings of the test case as attribute). The files can be read with `read_measurement(path, load_settings=True)` from `elasticai.hw_measurements` (the same format as the measurements of the DAQ systems). Lists of arrays with different lengths (e.g. one waveform per frequency) are returned as lists.
+`run_embedded_test(device=MyDevice)` (see below for the device class) reads the header of all slots of `TEST_ENVIRONMENT` and runs a test case for each DUT, whose type (see table above) is listed in `selected_dut` of the file `config/Config_Exp.yaml`. The slot of the DUT is used to select it on the device. The file contains `com_port` (`AUTOCOM` as default) and `selected_dut`. It is created with default values at the first run, as well as the settings of each test case (`config/Config_<slot>_<case>.yaml`). The folder `config` and the folder `runs` are created by `init_project_folder()`. The results of each run are saved in `runs/<date>_<time>_<case>_<slot>`: the plots and the data as HDF5 file `results_<case>.h5` (with the settings of the test case as attribute). The files can be read with `read_measurement(path, load_settings=True)` from `elasticai.hw_measurements` (the same format as the measurements of the DAQ systems). Lists of arrays with different lengths (e.g. one waveform per frequency) are returned as lists.
+
+### Adding a test case
+All test cases are derived from `ExperimentCase` (`runner/cases/base.py`). The base class reads the header, loads the settings, transmits the frames, saves and plots. A new case implements four methods and is registered in `CASES` of `runner/routine.py`:
+
+| Method | Content |
+|--------|---------|
+| `default_settings()` | Settings (dataclass) depending on the header of the DUT |
+| `stimuli()` | List of frame streams (e.g. one per frequency), built with `self.frames` |
+| `evaluate(answers, durations)` | Dict with the results, which are saved as HDF5 file |
+| `plot(result, path, block_plot)` | Figures of the results |
 
 ## Integrating your own device API
-The test routines (`run_embedded_test`) do not talk to a board directly. They use a device class, which is derived from `InterfaceRunner` (`elasticai.fpga_testing.InterfaceRunner`). This is the only interface a device API has to follow. The example `example/fpga_testing_arty7.py` implements it for the Arty A7 with a UART. The following template is a starting point for your own device (e.g. a microcontroller, which forwards the frames to the FPGA). Methods, which are not implemented yet, raise a `NotImplementedError`:
+The test routines (`run_embedded_test`) need a device, which is built of three parts:
+
+| Part | Task | Who |
+|------|------|-----|
+| `InterfaceHandler` | Sending and receiving bytes | You |
+| `VerilogProtocol` | Frames of the test environment on the FPGA | Package |
+| `InterfaceRunner` | Connects both and offers the functions of the test cases | Package |
+
+So you only implement the transmission with the runtime API of your board (which is not part of this package). The example `example/fpga_testing_arty7.py` does it for the Arty A7 with a UART.
 
 ```python
-from elasticai.fpga_testing import ConfigurationDUT, InterfaceRunner, run_embedded_test
+from elasticai.fpga_testing import InterfaceHandler, InterfaceRunner, run_embedded_test
 
 
-class MyDevice(InterfaceRunner):
-    def __init__(self, com_port: str = "AUTOCOM") -> None:
-        # num_delay_messages: Number of answer frames, which the device delays (see "Delayed answers")
-        super().__init__(com_port=com_port, num_delay_messages=0)
-        # Open your own handle here (serial port, USB, SPI bridge, ...)
+class MyHandler(InterfaceHandler):
+    def __init__(self, com_port: str) -> None:
+        raise NotImplementedError("Preparing your handle (serial port, USB, SPI bridge, ...)")
 
     @property
     def is_active(self) -> bool:
         raise NotImplementedError("True if the communication is open")
 
-    def do_reset(self) -> None:
-        raise NotImplementedError("Resetting the device (may be empty)")
-
-    def open_serial(self) -> None:
+    def open(self) -> None:
         raise NotImplementedError("Opening the communication")
 
-    def close_serial(self) -> None:
+    def close(self) -> None:
         raise NotImplementedError("Closing the communication")
 
-    def get_dut_config(self, num_target: int) -> ConfigurationDUT:
-        raise NotImplementedError("Reading the header, returning self._process_dut_config(value)")
+    def transfer(self, data: bytes) -> bytes:
+        raise NotImplementedError("Sending the bytes and returning the same number of received bytes")
 
-    def select_device_for_testing(self, num_dut: int) -> None:
-        raise NotImplementedError("Sending self._get_bytes_dut_selection(num_dut) to the device")
 
-    def set_led_mcu(self, state: bool) -> None:
-        raise NotImplementedError("Switching the LED of the MCU (may be empty)")
-
-    def set_led_fpga(self, state: bool) -> None:
-        raise NotImplementedError("Switching the LED of the FPGA (may be empty)")
-
-    def toggle_led_fpga(self) -> None:
-        raise NotImplementedError("Toggling the LED of the FPGA (may be empty)")
-
-    def do_inference(self, data: bytes) -> bytes:
-        raise NotImplementedError("Sending the frames and returning the received bytes")
-
-    def do_inference_empty(self, num_cycles: int) -> bytes:
-        raise NotImplementedError("Sending num_cycles empty frames and returning the received bytes")
+class MyDevice(InterfaceRunner):
+    def __init__(self, com_port: str = "AUTOCOM", num_delay_messages: int = 1) -> None:
+        super().__init__(MyHandler(com_port), num_delay_messages=num_delay_messages)
 
 
 if __name__ == "__main__":
     run_embedded_test(device=MyDevice, show_plots=False)
 ```
-The class itself (not an object) is handed over. The routine creates it with `device(com_port=...)`, where `com_port` is taken from the experiment settings (`config/Config_Exp.yaml`). Therefore, the constructor must accept the keyword `com_port`.
+The class itself (not an object) is handed over. The routine creates it with `device(com_port=...)`, where `com_port` is taken from the experiment settings (`config/Config_Exp.yaml`).
 
-### Data frames
-All commands and data are exchanged in frames with 24 bit (3 byte), which are the same for all boards: `CMD (2 bit) | ADR (6 bit) | DATA (16 bit)`. The register of `CMD` is `Control` (0), `Write` (1), `Read` (2) or `Header` (3) (`ProtocolRegisterID`). `InterfaceRunner` provides the helper functions for building and decoding them, so you do not have to handle the bits on your own:
-
-| Helper | Function |
-|--------|----------|
-| `_data_to_hex(reg, adr, data, is_signed)` | Building one frame |
-| `_data_from_hex(frame, is_signed)` | Extracting the data of one frame |
-| `slice_data_to_packet_size(data)` | Splitting a byte array into single frames |
-| `_get_bytes_dut_selection(num_dut)` | Frame for selecting a DUT (`Control`, address 2) |
-| `_process_dut_config(value)` | Decoding the 32 bit header into `ConfigurationDUT` |
-
-### Methods to implement
-The following methods are abstract, so Python refuses to create a class without them:
-
-| Method | Task |
-|--------|------|
-| `is_active` (property) | `True` if the communication is open. `do_inference` is only called then. |
-| `open_serial()` / `close_serial()` | Opening and closing the communication. They are called around every test run. |
-| `do_reset()` | Resetting the device (may be empty) |
-| `get_dut_config(num_target)` | Reading the header of the DUT with the number `num_target` and returning it as `ConfigurationDUT`. `get_dut_configs()` of the base class calls it for all DUTs (`num_duts` is read from DUT 0). |
-| `select_device_for_testing(num_dut)` | Selecting the DUT for the next test. Send `_get_bytes_dut_selection(num_dut)` to the device. |
-| `set_led_mcu(state)` / `set_led_fpga(state)` / `toggle_led_fpga()` | Switching the LEDs (may be empty, if the board has none). `Control` frame, address 4 for the FPGA LED, address 8 for toggling. |
-| `do_inference(data)` | Sending the bytes (frames of the test data) and returning the received bytes of the answer |
-| `do_inference_empty(num_cycles)` | Sending `num_cycles` empty frames (`reg=0, adr=0, data=0`) and returning the answer. It is used for getting the last samples, which are still in the pipeline of the device. |
+`InterfaceRunner` has two functions without effect, which can be overridden if your runtime API supports them: `do_reset()` and `set_led_mcu(state)`.
 
 ### Delayed answers
-If the device answers some frames later than it received them (e.g. the first answers are header frames), pass the number of these frames as `num_delay_messages` to `super().__init__`. The routines remove these first frames from the received data (`get_slicing_position`) and call `do_inference_empty` with the same number at the end of a test, so no sample is lost.
+`num_delay_messages` is the number of frames, by which the answers of the device are delayed. The default is 1: the FPGA answers a frame together with the next one. Increase it, if your interface delays the answers further. The routines use it for reading the header, remove the first frames from the received data and call `do_inference_empty` with the same number at the end of a test, so no sample is lost.
+
+### Data frames
+A frame is `CMD (2 bit) | ADR (bitwidth_adr) | DATA (bitwidth_data)`, by default 6 and 16 bit (3 byte). If the bits do not fill complete bytes, zeros are added in front of `CMD`. The frames can also be created without a device:
+
+```python
+from elasticai.fpga_testing import VerilogProtocol
+
+protocol = VerilogProtocol(bitwidth_data=16, bitwidth_adr=6)
+protocol.select_dut(1)        # b'\x02\x00\x02'
+protocol.write(adr=3, data=-2, is_signed=True)
+protocol.read(adr=3)
+protocol.parse(answer_frame, is_signed=True)
+```
+The bitwidths can be passed to `InterfaceRunner` as well. Reading the header of a DUT (32 bit) needs a `bitwidth_data` which divides 32 (e.g. 8, 16 or 32). The Verilog templates and the test cases are tested with the default values only.
 
 ### Checking the implementation
-1. Create the class from the template and fill the methods.
+1. Create the classes from the template and fill the methods of the handler.
 2. Start with the echo test. The test routine only uses the DUTs, which are reported by `get_dut_config`, and only runs the cases from the experiment settings (`config/Config_Exp.yaml`). Therefore, `get_dut_config` should be the first function that is tested on the real device.
-3. Tests without a board are possible with a device class, which returns the frames from an own model. `DummyRunner` in `elasticai/fpga_testing/runner/interface_runner_test.py` is an example.
+3. Tests without a board are possible with a handler, which returns the bytes from an own model. `LoopbackHandler` in `elasticai/fpga_testing/runner/interface_runner_test.py` is an example.
 
 ## Tests of this repository
 ```bash

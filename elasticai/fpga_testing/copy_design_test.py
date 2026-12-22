@@ -1,4 +1,7 @@
+import sys
+from runpy import run_path
 from shutil import copyfile, rmtree
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -219,3 +222,60 @@ def test_copy_skeleton_all(path) -> None:
         files_check = [f"skeleton_{module.value.lower()}_{idx}.v"]
         files_check.sort()
         assert files_available == files_check
+
+
+@pytest.mark.parametrize(
+    "copy_func, board",
+    [
+        (copy_design_arty7_files, "arty7"),
+        (copy_design_env5_files, "env5"),
+        (copy_design_env6mini_files, "env6_mini"),
+    ],
+)
+def test_copy_design_files_provides_the_host_file(path, copy_func, board) -> None:
+    path2dst = path / f"{board}_host"
+    rmtree(path2dst, ignore_errors=True)
+    copy_func(dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
+
+    text = (path2dst / "host" / f"{board}_device.py").read_text()
+    assert "BITWIDTH_ADR = 14\n" in text
+    assert "BITWIDTH_DATA = 8\n" in text
+    assert not list((path2dst / "designs").rglob("*.py"))
+
+
+def test_copy_design_files_keeps_an_adapted_host_file(path) -> None:
+    path2dst = path / "host_adapted"
+    rmtree(path2dst, ignore_errors=True)
+    copy_design_env6mini_files(dest=path2dst / "designs")
+    file = path2dst / "host" / "env6_mini_device.py"
+    file.write_text(file.read_text() + "# own change\n")
+
+    copy_design_env6mini_files(dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
+
+    assert file.read_text().endswith("# own change\n")
+    assert "BITWIDTH_ADR = 14\n" in file.read_text()
+
+
+@pytest.mark.parametrize(
+    "board, device, vendor",
+    [("env5", "DeviceEnv5", "amd"), ("env6_mini", "DeviceEnv6Mini", "lattice")],
+)
+def test_host_file_hands_the_fpga_of_the_runtime_to_the_runner(
+    monkeypatch, board, device, vendor
+) -> None:
+    api = MagicMock()
+    fpga = api.FlashFPGA.return_value
+    fpga.is_active = True
+    fpga.transfer.side_effect = lambda data: data
+    monkeypatch.setitem(sys.modules, "api", api)
+    module = run_path(str(_get_template_path() / board / f"{board}_device.py"))
+    monkeypatch.setitem(module[device].__init__.__globals__, "sleep", lambda _: None)
+
+    dut = module[device]()
+    dut.select_device_for_testing(1)
+    answer = dut.do_inference(bytes(range(6)))
+
+    api.FlashFPGA.assert_called_once_with(vendor=vendor, host="auto")
+    fpga.set_fpga_power_state.assert_called_once_with(True)
+    assert [call.args[0] for call in fpga.transfer.call_args_list] == [b"\x02\x00\x02", bytes(range(6))]
+    assert answer == bytes(range(6))

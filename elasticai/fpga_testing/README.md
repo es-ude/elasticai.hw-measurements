@@ -168,6 +168,24 @@ All test cases are derived from `ExperimentCase` (`runner/cases/base.py`). The b
 | `evaluate(answers, durations)` | Dict with the results, which are saved as HDF5 file |
 | `plot(result, path, block_plot)` | Figures of the results |
 
+## Ready-made host files
+`copy_design_<board>_files` also copies the python file which runs the tests on the board into the folder `host`
+next to the design files (argument `dest_host` for another folder). An existing file is kept, only its bitwidths are
+updated.
+
+| File                  | Board               | Transmission                                |
+|-----------------------|---------------------|---------------------------------------------|
+| `arty7_device.py`     | Arty A7             | Serial port                                 |
+| `env5_device.py`      | elasticAI.env5      | MCU, `FlashFPGA` of the runtime              |
+| `env6_mini_device.py` | elasticAI.env6-mini | MCU, `FlashFPGA` of the runtime              |
+
+The files for the boards with MCU need the package `api` of the runtime, so run them in the environment of its folder
+`2_api` after adding this package there (`uv add elasticai-hw-measurements`), e.g.
+`uv run python ../1_fpga/host/env6_mini_device.py`. The firmware has to be built with FPGA support and
+the bitstream has to be in the flash of the FPGA. The firmware transfers one frame of 3 byte with each call, so other
+bitwidths need the same frame size.
+`FlashFPGA` is handed to `InterfaceRunner` as handler, so it needs `is_active`, `open()`, `close()` and `transfer()`.
+
 ## Integrating your own device API
 The test routines (`run_embedded_test`) need a device, which is built of three parts:
 
@@ -177,7 +195,7 @@ The test routines (`run_embedded_test`) need a device, which is built of three p
 | `VerilogProtocol` | Frames of the test environment on the FPGA | Package |
 | `InterfaceRunner` | Connects both and offers the functions of the test cases | Package |
 
-So you only implement the transmission with the runtime API of your board (which is not part of this package). The example `example/fpga_testing_arty7.py` does it for the Arty A7 with a UART.
+So you only implement the transmission with the runtime API of your board (which is not part of this package). The host files of the boards (see [Ready-made host files](#ready-made-host-files)) are complete examples, e.g. [`arty7_device.py`](template/arty7/arty7_device.py) for the Arty A7 with a UART.
 
 ```python
 from elasticai.fpga_testing import InterfaceHandler, InterfaceRunner, run_embedded_test

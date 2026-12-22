@@ -130,7 +130,7 @@ minversion = "9.0"
 norecursedirs = []
 python_files = ["*_test.py"]
 pythonpath = ["."]
-testpaths = ["elasticai/*", "example/fpga_testing_arty7*"]
+testpaths = ["elasticai/*"]
 
 [tool.ruff]
 include = [

@@ -54,6 +54,17 @@ def _copy_cocotb_files(board: str, interface: str, dest_tests: Path) -> None:
     copyfile(src=_get_template_path() / board / f"{board}_runner.py", dst=dest_tests / f"{board}_test.py")
 
 
+def _copy_host_file(board: str, dest_host: Path, adr: int, data: int) -> None:
+    """Copying the python file for the interaction with the design. An existing file is kept, as it may be
+    adapted to the own board, only the bitwidths are updated"""
+    dest_host.mkdir(parents=True, exist_ok=True)
+    file = dest_host / f"{board}_device.py"
+    if not file.exists():
+        copyfile(src=_get_template_path() / board / file.name, dst=file)
+    for name, value in (("BITWIDTH_ADR", adr), ("BITWIDTH_DATA", data)):
+        _replace_in_file(file, rf"(?m)^({name} = )\d+", str(value))
+
+
 def _select_target_in_makefile(
     makefile: Path | None, dest: Path, device: str, package: str | None
 ) -> None:
@@ -66,7 +77,7 @@ def _copy_design_files(src_device: Path, src_common: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     # The test runner (`*_runner.py`) of a board lies next to its design files, but is copied into the test folder.
     # Its own test (`*_test.py`) checks the template in this repo and is not copied
-    skip = ignore_patterns("*_runner.py", "*_test.py", "__pycache__")
+    skip = ignore_patterns("*_runner.py", "*_test.py", "*_device.py", "__pycache__")
     if not src_common == Path("."):
         copytree(src=src_common, dst=dest, dirs_exist_ok=True, ignore=skip)
     if not src_device == Path("."):
@@ -79,6 +90,7 @@ def copy_design_arty7_files(
     makefile: Path | None = None,
     bitwidth_adr: int = DEFAULT_BITWIDTH_ADR,
     bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
+    dest_host: Path | None = None,
 ) -> None:
     """Function for copying the design files and the cocotb tests to test structures on FPGA (here: DevBoard Digilent Arty A7)
     :param dest:        Path with destination folder to copy all design files into
@@ -88,6 +100,8 @@ def copy_design_arty7_files(
                         [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
     :param bitwidth_adr:    Number of bits of the address field of a frame (at least 4)
     :param bitwidth_data:   Number of bits of the data field of a frame (8 or 16)
+    :param dest_host:       Path with destination folder for the python file which runs the tests on the device
+                            [Default: folder `host` next to the destination folder of the design files]
     :return:            None
     """
     _check_bitwidths(bitwidth_adr, bitwidth_data)
@@ -105,6 +119,8 @@ def copy_design_arty7_files(
         dest_tests=dest_tests,
     )
     _set_bitwidths(dest, dest_tests, "arty7", "uart", bitwidth_adr, bitwidth_data)
+    dest_host = dest_host if dest_host is not None else dest.parent / "host"
+    _copy_host_file("arty7", dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="AMD", package="xc7a100tcsg324-1")
 
 
@@ -114,6 +130,7 @@ def copy_design_env5_files(
     makefile: Path | None = None,
     bitwidth_adr: int = DEFAULT_BITWIDTH_ADR,
     bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
+    dest_host: Path | None = None,
 ) -> None:
     """Function for copying the design files and the cocotb tests to test structures on FPGA (here: elasticAI.env5)
     :param dest:        Path with destination folder to copy all design files into
@@ -123,6 +140,8 @@ def copy_design_env5_files(
                         [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
     :param bitwidth_adr:    Number of bits of the address field of a frame (at least 4)
     :param bitwidth_data:   Number of bits of the data field of a frame (8 or 16)
+    :param dest_host:       Path with destination folder for the python file which runs the tests on the device
+                            [Default: folder `host` next to the destination folder of the design files]
     :return:            None
     """
     _check_bitwidths(bitwidth_adr, bitwidth_data)
@@ -140,6 +159,8 @@ def copy_design_env5_files(
         dest_tests=dest_tests,
     )
     _set_bitwidths(dest, dest_tests, "env5", "spi", bitwidth_adr, bitwidth_data)
+    dest_host = dest_host if dest_host is not None else dest.parent / "host"
+    _copy_host_file("env5", dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="AMD", package="xc7s50ftgb196-1")
 
 
@@ -149,6 +170,7 @@ def copy_design_env6mini_files(
     makefile: Path | None = None,
     bitwidth_adr: int = DEFAULT_BITWIDTH_ADR,
     bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
+    dest_host: Path | None = None,
 ) -> None:
     """Function for copying the design files and the cocotb tests to test structures on FPGA (here: elasticAI.env6-mini)
     :param dest:        Path with destination folder to copy all design files into
@@ -158,6 +180,8 @@ def copy_design_env6mini_files(
                         [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
     :param bitwidth_adr:    Number of bits of the address field of a frame (at least 4)
     :param bitwidth_data:   Number of bits of the data field of a frame (8 or 16)
+    :param dest_host:       Path with destination folder for the python file which runs the tests on the device
+                            [Default: folder `host` next to the destination folder of the design files]
     :return:            None
     """
     _check_bitwidths(bitwidth_adr, bitwidth_data)
@@ -175,6 +199,8 @@ def copy_design_env6mini_files(
         dest_tests=dest_tests,
     )
     _set_bitwidths(dest, dest_tests, "env6_mini", "spi", bitwidth_adr, bitwidth_data)
+    dest_host = dest_host if dest_host is not None else dest.parent / "host"
+    _copy_host_file("env6_mini", dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="UP5K", package="sg48")
 
 

@@ -2,25 +2,6 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 
-@dataclass
-class ProtocolBitwidth:
-    CMD = 2
-    ADR = 6
-    DATA = 16
-
-    @property
-    def bytes_head(self) -> int:
-        return int((self.CMD + self.ADR) / 8)
-
-    @property
-    def bytes_data(self) -> int:
-        return int(self.DATA / 8)
-
-    @property
-    def bytes_total(self) -> int:
-        return self.bytes_head + self.bytes_data
-
-
 class ProtocolRegisterID(IntEnum):
     Control = 0
     Write = 1

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,12 +43,12 @@ DefaultSettingsExp = ExperimentSettings(
 
 
 def run_embedded_test(
-    device: type[InterfaceRunner],
+    device: Callable[..., InterfaceRunner],
     settings: ExperimentSettings = DefaultSettingsExp,
     show_plots: bool = True,
 ) -> list[Path]:
     """Function for running the on-device test cases of all DUTs on the device with a selected type
-    :param device:              Device API to handle all test commands
+    :param device:              Device class (or function), which is called with com_port and returns the device
     :param settings:            ExperimentSettings object (used, if there is no settings file yet)
     :param show_plots:          If true, showing and blocking the results
     :return:                    List with Path to actual test saving folder

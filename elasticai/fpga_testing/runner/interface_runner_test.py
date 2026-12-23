@@ -32,7 +32,7 @@ class DummyRunner(InterfaceRunner):
 
     _device_mode: int = 0
 
-    def __init__(self, com_port: str = "AUTOCOM") -> None:
+    def __init__(self, host: str = "auto") -> None:
         super().__init__(LoopbackHandler(), num_delay_messages=0)
 
     def set_dut_mode(self, dut_mode: int) -> None:

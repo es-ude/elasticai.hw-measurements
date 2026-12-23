@@ -19,7 +19,7 @@ def path(isolated_project) -> None:
 @pytest.fixture(scope="module", autouse=True)
 def sets() -> None:
     settings = ExperimentSettings(
-        com_port="AUTOCOM",
+        host="auto",
         selected_dut=[int(val) for val in ConfigurationID],
     )
     yield settings

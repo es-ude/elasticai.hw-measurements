@@ -28,16 +28,16 @@ CASES: dict[ConfigurationID, type[ExperimentCase]] = {
 class ExperimentSettings:
     """Class for handling the experiment
     Attributes:
-        com_port:       String with COM port name
+        host:           Name of the host (e.g. COM port), "auto" searches the device
         selected_dut:   List with the DUT types (ConfigurationID) for testing
     """
 
-    com_port: str
+    host: str
     selected_dut: list
 
 
 DefaultSettingsExp = ExperimentSettings(
-    com_port="AUTOCOM",
+    host="auto",
     selected_dut=[1, 2],
 )
 
@@ -48,7 +48,7 @@ def run_embedded_test(
     show_plots: bool = True,
 ) -> list[Path]:
     """Function for running the on-device test cases of all DUTs on the device with a selected type
-    :param device:              Device class (or function), which is called with com_port and returns the device
+    :param device:              Device class (or function), which is called with host and returns the device
     :param settings:            ExperimentSettings object (used, if there is no settings file yet)
     :param show_plots:          If true, showing and blocking the results
     :return:                    List with Path to actual test saving folder
@@ -58,7 +58,7 @@ def run_embedded_test(
         path2yaml=get_path_to_project("config"),
         yaml_name="Config_Exp",
     ).get_class(ExperimentSettings)
-    dut = device(com_port=settings.com_port)
+    dut = device(host=settings.host)
 
     # The slot selects the skeleton in Verilog, its type (from the header) selects the test case
     selected = [

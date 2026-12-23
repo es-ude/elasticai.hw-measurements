@@ -237,9 +237,9 @@ def test_copy_design_files_provides_the_host_file(path, copy_func, board) -> Non
     rmtree(path2dst, ignore_errors=True)
     copy_func(dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
 
-    text = (path2dst / "host" / f"{board}_device.py").read_text()
-    assert "BITWIDTH_ADR = 14\n" in text
-    assert "BITWIDTH_DATA = 8\n" in text
+    text = (path2dst / f"{board}_device.py").read_text()
+    assert "bitwidth_adr: int = 14" in text
+    assert "bitwidth_data: int = 8" in text
     assert not list((path2dst / "designs").rglob("*.py"))
 
 
@@ -247,24 +247,22 @@ def test_copy_design_files_keeps_an_adapted_host_file(path) -> None:
     path2dst = path / "host_adapted"
     rmtree(path2dst, ignore_errors=True)
     copy_design_env6mini_files(dest=path2dst / "designs")
-    file = path2dst / "host" / "env6_mini_device.py"
+    file = path2dst / "env6_mini_device.py"
     file.write_text(file.read_text() + "# own change\n")
 
     copy_design_env6mini_files(dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
 
     assert file.read_text().endswith("# own change\n")
-    assert "BITWIDTH_ADR = 14\n" in file.read_text()
+    assert "bitwidth_adr: int = 14" in file.read_text()
 
 
 @pytest.mark.parametrize(
-    "board, device, vendor",
-    [("env5", "DeviceEnv5", "amd"), ("env6_mini", "DeviceEnv6Mini", "lattice")],
+    "board, device",
+    [("env5", "DeviceEnv5"), ("env6_mini", "DeviceEnv6Mini")],
 )
-def test_host_file_hands_the_fpga_of_the_runtime_to_the_runner(
-    monkeypatch, board, device, vendor
-) -> None:
+def test_host_file_hands_the_fpga_of_the_runtime_to_the_runner(monkeypatch, board, device) -> None:
     api = MagicMock()
-    fpga = api.FlashFPGA.return_value
+    fpga = api.DeviceAPI.return_value
     fpga.is_active = True
     fpga.transfer.side_effect = lambda data: data
     monkeypatch.setitem(sys.modules, "api", api)
@@ -275,7 +273,7 @@ def test_host_file_hands_the_fpga_of_the_runtime_to_the_runner(
     dut.select_device_for_testing(1)
     answer = dut.do_inference(bytes(range(6)))
 
-    api.FlashFPGA.assert_called_once_with(vendor=vendor, host="auto")
+    api.DeviceAPI.assert_called_once_with(host="auto", timeout=1.0)
     fpga.set_fpga_power_state.assert_called_once_with(True)
     assert [call.args[0] for call in fpga.transfer.call_args_list] == [b"\x02\x00\x02", bytes(range(6))]
     assert answer == bytes(range(6))

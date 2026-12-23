@@ -10,20 +10,16 @@ from serial.tools import list_ports
 
 from elasticai.fpga_testing import InterfaceHandler, InterfaceRunner, run_embedded_test
 
-# Have to match the design, copy_design writes them
-BITWIDTH_ADR = 6
-BITWIDTH_DATA = 16
-
 
 class _HandlerUSB(InterfaceHandler):
     """Transmission over a serial port"""
 
-    def __init__(self, com_port: str = "AUTOCOM", baudrate: int = 115200) -> None:
+    def __init__(self, com_port: str = "auto", baudrate: int = 115200) -> None:
         """Preparing the serial port (it is opened with open())
-        :param com_port:    Name of the COM port, AUTOCOM takes the first available one
+        :param com_port:    Name of the COM port, "auto" takes the first available one
         :param baudrate:    Baud rate of the device
         """
-        if com_port == "AUTOCOM":
+        if com_port.lower() == "auto":
             ports = list_ports.comports()
             if not ports:
                 raise ConnectionError("No COM port found")
@@ -50,16 +46,18 @@ class _HandlerUSB(InterfaceHandler):
 
 
 class DeviceArty7(InterfaceRunner):
-    def __init__(self, com_port: str = "AUTOCOM", num_delay_messages: int = 1) -> None:
-        """Test device for run_embedded_test(), which creates it with the com_port of the experiment settings
-        :param com_port:            Name of the COM port
-        :param num_delay_messages:  Number of frames which the answer of the FPGA is delayed
+    def __init__(self, host: str = "auto") -> None:
+        """Test device for run_embedded_test(), which creates it with the host of the experiment settings
+        :param host:                Name of the host
         """
+        bitwidth_adr: int = 6
+        bitwidth_data: int = 16
+
         super().__init__(
-            handler=_HandlerUSB(com_port),
-            num_delay_messages=num_delay_messages,
-            bitwidth_adr=BITWIDTH_ADR,
-            bitwidth_data=BITWIDTH_DATA,
+            handler=_HandlerUSB(com_port=host),
+            num_delay_messages=1,
+            bitwidth_adr=bitwidth_adr,
+            bitwidth_data=bitwidth_data,
         )
 
 

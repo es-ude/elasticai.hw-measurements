@@ -156,7 +156,7 @@ Available skeletons: `FILTER`, `ROM`, `RAM`, `MATH_MULT` and `MATH_MAC`. The DUT
 | Event windower, elasticAI.creator DNN, processing pipeline | 6 - 8 | not implemented (raise `NotImplementedError`) |
 
 ## Running the tests on the device
-`run_embedded_test(device=MyDevice)` (see below for the device class) reads the header of all slots of `TEST_ENVIRONMENT` and runs a test case for each DUT, whose type (see table above) is listed in `selected_dut` of the file `config/Config_Exp.yaml`. The slot of the DUT is used to select it on the device. The file contains `com_port` (`AUTOCOM` as default) and `selected_dut`. It is created with default values at the first run, as well as the settings of each test case (`config/Config_<slot>_<case>.yaml`). The folder `config` and the folder `runs` are created by `init_project_folder()`. The results of each run are saved in `runs/<date>_<time>_<case>_<slot>`: the plots and the data as HDF5 file `results_<case>.h5` (with the settings of the test case as attribute). The files can be read with `read_measurement(path, load_settings=True)` from `elasticai.hw_measurements` (the same format as the measurements of the DAQ systems). Lists of arrays with different lengths (e.g. one waveform per frequency) are returned as lists.
+`run_embedded_test(device=MyDevice)` (see below for the device class) reads the header of all slots of `TEST_ENVIRONMENT` and runs a test case for each DUT, whose type (see table above) is listed in `selected_dut` of the file `config/Config_Exp.yaml`. The slot of the DUT is used to select it on the device. The file contains `host` (`auto` as default) and `selected_dut`. It is created with default values at the first run, as well as the settings of each test case (`config/Config_<slot>_<case>.yaml`). The folder `config` and the folder `runs` are created by `init_project_folder()`. The results of each run are saved in `runs/<date>_<time>_<case>_<slot>`: the plots and the data as HDF5 file `results_<case>.h5` (with the settings of the test case as attribute). The files can be read with `read_measurement(path, load_settings=True)` from `elasticai.hw_measurements` (the same format as the measurements of the DAQ systems). Lists of arrays with different lengths (e.g. one waveform per frequency) are returned as lists.
 
 ### Adding a test case
 All test cases are derived from `ExperimentCase` (`runner/cases/base.py`). The base class reads the header, loads the settings, transmits the frames, saves and plots. A new case implements four methods and is registered in `CASES` of `runner/routine.py`:
@@ -169,22 +169,23 @@ All test cases are derived from `ExperimentCase` (`runner/cases/base.py`). The b
 | `plot(result, path, block_plot)` | Figures of the results |
 
 ## Ready-made host files
-`copy_design_<board>_files` also copies the python file which runs the tests on the board into the folder `host`
-next to the design files (argument `dest_host` for another folder). An existing file is kept, only its bitwidths are
+`copy_design_<board>_files` also copies the python file which runs the tests on the board next to the design
+folder (argument `dest_host` for another folder). An existing file is kept, only its bitwidths are
 updated.
 
 | File                  | Board               | Transmission                                |
 |-----------------------|---------------------|---------------------------------------------|
 | `arty7_device.py`     | Arty A7             | Serial port                                 |
-| `env5_device.py`      | elasticAI.env5      | MCU, `FlashFPGA` of the runtime              |
-| `env6_mini_device.py` | elasticAI.env6-mini | MCU, `FlashFPGA` of the runtime              |
+| `env5_device.py`      | elasticAI.env5      | MCU, `DeviceAPI` of the runtime              |
+| `env6_mini_device.py` | elasticAI.env6-mini | MCU, `DeviceAPI` of the runtime              |
 
 The files for the boards with MCU need the package `api` of the runtime, so run them in the environment of its folder
 `2_api` after adding this package there (`uv add elasticai-hw-measurements`), e.g.
-`uv run python ../1_fpga/host/env6_mini_device.py`. The firmware has to be built with FPGA support and
-the bitstream has to be in the flash of the FPGA. The firmware transfers one frame of 3 byte with each call, so other
+`uv run python ../1_fpga/env6_mini_device.py`. The firmware has to be built with FPGA support,
+`DeviceAPI` of the runtime has to declare the FPGA (`_has_fpga = True`) and the bitstream has to be in the flash of the
+FPGA (written with `FlashFPGA` of the runtime). The firmware transfers one frame of 3 byte with each call, so other
 bitwidths need the same frame size.
-`FlashFPGA` is handed to `InterfaceRunner` as handler, so it needs `is_active`, `open()`, `close()` and `transfer()`.
+`DeviceAPI` is handed to `InterfaceRunner` as handler, so it needs `is_active`, `open()`, `close()` and `transfer()`.
 
 ## Integrating your own device API
 The test routines (`run_embedded_test`) need a device, which is built of three parts:
@@ -202,7 +203,7 @@ from elasticai.fpga_testing import InterfaceHandler, InterfaceRunner, run_embedd
 
 
 class MyHandler(InterfaceHandler):
-    def __init__(self, com_port: str) -> None:
+    def __init__(self, host: str) -> None:
         raise NotImplementedError("Preparing your handle (serial port, USB, SPI bridge, ...)")
 
     @property
@@ -220,14 +221,14 @@ class MyHandler(InterfaceHandler):
 
 
 class MyDevice(InterfaceRunner):
-    def __init__(self, com_port: str = "AUTOCOM", num_delay_messages: int = 1) -> None:
-        super().__init__(MyHandler(com_port), num_delay_messages=num_delay_messages)
+    def __init__(self, host: str = "auto", num_delay_messages: int = 1) -> None:
+        super().__init__(MyHandler(host), num_delay_messages=num_delay_messages)
 
 
 if __name__ == "__main__":
     run_embedded_test(device=MyDevice, show_plots=False)
 ```
-The class itself (not an object) is handed over. The routine creates it with `device(com_port=...)`, where `com_port` is taken from the experiment settings (`config/Config_Exp.yaml`).
+The class itself (not an object) is handed over. The routine creates it with `device(host=...)`, where `host` is taken from the experiment settings (`config/Config_Exp.yaml`).
 
 `InterfaceRunner` has two functions without effect, which can be overridden if your runtime API supports them: `do_reset()` and `set_led_mcu(state)`.
 

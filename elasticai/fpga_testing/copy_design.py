@@ -61,8 +61,8 @@ def _copy_host_file(board: str, dest_host: Path, adr: int, data: int) -> None:
     file = dest_host / f"{board}_device.py"
     if not file.exists():
         copyfile(src=_get_template_path() / board / file.name, dst=file)
-    for name, value in (("BITWIDTH_ADR", adr), ("BITWIDTH_DATA", data)):
-        _replace_in_file(file, rf"(?m)^({name} = )\d+", str(value))
+    for name, value in (("bitwidth_adr", adr), ("bitwidth_data", data)):
+        _replace_in_file(file, rf"({name}: int = )\d+", str(value))
 
 
 def _select_target_in_makefile(
@@ -119,7 +119,7 @@ def copy_design_arty7_files(
         dest_tests=dest_tests,
     )
     _set_bitwidths(dest, dest_tests, "arty7", "uart", bitwidth_adr, bitwidth_data)
-    dest_host = dest_host if dest_host is not None else dest.parent / "host"
+    dest_host = dest_host if dest_host is not None else dest.parent
     _copy_host_file("arty7", dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="AMD", package="xc7a100tcsg324-1")
 
@@ -159,7 +159,7 @@ def copy_design_env5_files(
         dest_tests=dest_tests,
     )
     _set_bitwidths(dest, dest_tests, "env5", "spi", bitwidth_adr, bitwidth_data)
-    dest_host = dest_host if dest_host is not None else dest.parent / "host"
+    dest_host = dest_host if dest_host is not None else dest.parent
     _copy_host_file("env5", dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="AMD", package="xc7s50ftgb196-1")
 
@@ -199,7 +199,7 @@ def copy_design_env6mini_files(
         dest_tests=dest_tests,
     )
     _set_bitwidths(dest, dest_tests, "env6_mini", "spi", bitwidth_adr, bitwidth_data)
-    dest_host = dest_host if dest_host is not None else dest.parent / "host"
+    dest_host = dest_host if dest_host is not None else dest.parent
     _copy_host_file("env6_mini", dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device="UP5K", package="sg48")
 

@@ -365,21 +365,28 @@ wheels = [
 name = "elasticai-hw-measurements"
 source = { editable = "." }
 dependencies = [
-    { name = "cocotb" },
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pyserial" },
-    { name = "pyvisa" },
-    { name = "pyvisa-py" },
     { name = "pyyaml" },
-    { name = "rsinstrument" },
     { name = "scipy" },
     { name = "tqdm" },
 ]
 
+[package.optional-dependencies]
+instruments = [
+    { name = "pyvisa" },
+    { name = "pyvisa-py" },
+    { name = "rsinstrument" },
+]
+simulation = [
+    { name = "cocotb" },
+]
+
 [package.dev-dependencies]
 dev = [
+    { name = "elasticai-hw-measurements", extra = ["instruments", "simulation"] },
     { name = "hatch-vcs" },
     { name = "hatchling" },
 ]
@@ -409,21 +416,23 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cocotb", specifier = ">=2.0.1" },
+    { name = "cocotb", marker = "extra == 'simulation'", specifier = ">=2.0.1" },
     { name = "h5py", specifier = ">=3.14.0" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "numpy", specifier = ">=2.2.2" },
     { name = "pyserial", specifier = ">=3.5" },
-    { name = "pyvisa", specifier = ">=1.14.1" },
-    { name = "pyvisa-py", specifier = ">=0.7.2" },
+    { name = "pyvisa", marker = "extra == 'instruments'", specifier = ">=1.14.1" },
+    { name = "pyvisa-py", marker = "extra == 'instruments'", specifier = ">=0.7.2" },
     { name = "pyyaml", specifier = ">=6.0.2" },
-    { name = "rsinstrument", specifier = ">=1.90.0" },
+    { name = "rsinstrument", marker = "extra == 'instruments'", specifier = ">=1.90.0" },
     { name = "scipy", specifier = ">=1.15.3" },
     { name = "tqdm", specifier = ">=4.67.1" },
 ]
+provides-extras = ["instruments", "simulation"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "elasticai-hw-measurements", extras = ["instruments", "simulation"] },
     { name = "hatch-vcs", specifier = ">=0.4.0" },
     { name = "hatchling", specifier = ">=1.27.0" },
 ]

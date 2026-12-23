@@ -1,6 +1,6 @@
 import numpy as np
 from time import sleep
-from elasticai.hw_measurements import scan_instruments
+from elasticai.hw_measurements.driver import scan_instruments
 from elasticai.hw_measurements.driver import DriverHMP40X0
 
 

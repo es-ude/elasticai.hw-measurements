@@ -5,6 +5,17 @@ This is also part of the elastic AI ecosystem for deploying deep learning techni
 ## Using the package release in other Repos
 Just adding this repo in the pyproject.toml file as dependencies by listing the git path. A detailed example is given in this [Python file](example/data_analysis.py).
 
+The base package covers the FPGA testing and the data processing. Two extras add the rest:
+
+| Extra         | Needed for                                                              |
+|---------------|-------------------------------------------------------------------------|
+| `instruments` | the drivers of the lab devices (`pyvisa`, `pyvisa-py`, `rsinstrument`)  |
+| `simulation`  | the cocotb simulation (`elasticai.fpga_testing.simulation`, `cocotb`)   |
+
+```toml
+dependencies = ["elasticai-hw-measurements[instruments,simulation]"]
+```
+
 ## Installation
 ### Python for Developing
 We recommended to install all python packages for using this API with a virtual environment (venv). Therefore, we also recommend to `uv` ([Link](https://docs.astral.sh/uv/)) package manager. `uv` is not a standard package installed on your OS. 

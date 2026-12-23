@@ -76,9 +76,9 @@ def test_get_scaling_value_outofrange(value: int) -> None:
 
 def test_open_and_close() -> None:
     dut, _ = create_runner()
-    dut.open_serial()
+    dut.open()
     assert dut.is_active
-    dut.close_serial()
+    dut.close()
     assert not dut.is_active
 
 
@@ -93,7 +93,7 @@ def test_get_dut_config_opens_and_closes() -> None:
 
 def test_get_dut_config_keeps_open_connection() -> None:
     dut, handler = create_runner()
-    dut.open_serial()
+    dut.open()
     dut.get_dut_config(1)
     assert handler.active
 

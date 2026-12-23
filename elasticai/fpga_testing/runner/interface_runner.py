@@ -43,13 +43,13 @@ class InterfaceRunner:
         """
         return self._handler.is_active
 
-    def open_serial(self) -> None:
+    def open(self) -> None:
         """Opening the communication to the device
         :return:    None
         """
         self._handler.open()
 
-    def close_serial(self) -> None:
+    def close(self) -> None:
         """Closing the communication to the device
         :return:    None
         """
@@ -60,12 +60,12 @@ class InterfaceRunner:
         """Opening the communication for one access, if it is not open yet"""
         was_active = self.is_active
         if not was_active:
-            self.open_serial()
+            self.open()
         try:
             yield
         finally:
             if not was_active:
-                self.close_serial()
+                self.close()
 
     def get_data_scaling_value(self, bitwidth_data: int) -> int:
         """Factor for placing data with less bits at the top of the data field

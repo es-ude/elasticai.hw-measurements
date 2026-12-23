@@ -102,7 +102,7 @@ class ExperimentCase[Settings](ABC):
 
     def _transmit(self, streams: list[bytes]) -> tuple[list[list[int]], list[int]]:
         answers, durations = list(), list()
-        self.device.open_serial()
+        self.device.open()
         try:
             if not self.device.is_active:
                 raise RuntimeError("Device not open - Please check communication!")
@@ -118,5 +118,5 @@ class ExperimentCase[Settings](ABC):
                 answers.append(self.device.slice_data_from_transmission(received, self.is_signed))
             self.device.set_led_fpga(False)
         finally:
-            self.device.close_serial()
+            self.device.close()
         return answers, durations

@@ -232,6 +232,24 @@ The class itself (not an object) is handed over. The routine creates it with `de
 
 `InterfaceRunner` has two functions without effect, which can be overridden if your runtime API supports them: `do_reset()` and `set_led_mcu(state)`.
 
+### What `transfer()` does
+`transfer(data)` sends the bytes to the device and returns the bytes which are received meanwhile, as many as were sent
+(full duplex like SPI). It does not know the protocol: it must not change, add or remove bytes.
+
+`data` holds one or more complete frames, so its length differs from call to call (default bitwidths, 3 byte per frame):
+
+| Call of `InterfaceRunner`                                  | Frames per call        | Bytes                      |
+|------------------------------------------------------------|------------------------|----------------------------|
+| LED, selecting the DUT, `do_inference_empty` (per cycle)   | 1                      | 3                          |
+| Data of a test case                                        | 2 (the last one may be 1) | 6 (3)                   |
+| `get_dut_config`                                           | 9 + `num_delay_messages` | 30 with a delay of 1     |
+
+The answer to a frame arrives `num_delay_messages` frames later (see below). `InterfaceRunner` removes this offset, so
+`transfer()` returns the received bytes unchanged.
+
+`open()` and `close()` of `InterfaceRunner` call the functions of the handler with the same name. The test cases open
+the communication before a run and close it afterwards.
+
 ### Delayed answers
 `num_delay_messages` is the number of frames, by which the answers of the device are delayed. The default is 1: the FPGA answers a frame together with the next one. Increase it, if your interface delays the answers further. The routines use it for reading the header, remove the first frames from the received data and call `do_inference_empty` with the same number at the end of a test, so no sample is lost.
 

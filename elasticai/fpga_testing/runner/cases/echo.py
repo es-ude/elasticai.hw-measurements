@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -14,16 +14,14 @@ class SettingsEcho:
     sampling_rate: float
     freq_signal: float
     num_periods: int
-    bitwidth_data: int
     signed_data: bool
 
-    @property
-    def get_data_in(self) -> np.ndarray:
+    def get_data_in(self, bitwidth: int) -> np.ndarray:
         return generate_sinusoidal_waveform(
             f_sig=self.freq_signal,
             fs=self.sampling_rate,
             no_periods=self.num_periods,
-            bitwidth=self.bitwidth_data,
+            bitwidth=bitwidth,
             signed_out=self.signed_data,
         )[1]
 
@@ -32,7 +30,6 @@ DefaultSettingsEcho = SettingsEcho(
     sampling_rate=5e2,
     freq_signal=1e1,
     num_periods=4,
-    bitwidth_data=16,
     signed_data=False,
 )
 
@@ -44,7 +41,7 @@ class EchoCase(ExperimentCase[SettingsEcho]):
     config_label = "Echo"
 
     def default_settings(self) -> SettingsEcho:
-        return replace(DefaultSettingsEcho, bitwidth_data=self.header.bitwidth_output)
+        return DefaultSettingsEcho
 
     @property
     def is_signed(self) -> bool:
@@ -52,21 +49,22 @@ class EchoCase(ExperimentCase[SettingsEcho]):
 
     @property
     def _scaling(self) -> int:
-        return self.device.get_data_scaling_value(self.settings.bitwidth_data)
+        return self.frames.get_data_scaling_value(self.header.bitwidth_output)
+
+    @property
+    def _data_in(self) -> np.ndarray:
+        return self.settings.get_data_in(self.header.bitwidth_output)
 
     def stimuli(self) -> list[bytes]:
-        return [
-            self.frames.preparing_data_streaming_architecture(
-                signal=self.settings.get_data_in,
-                bit_position_start=self._scaling,
-                is_signed=self.is_signed,
-            )
-        ]
+        return [self._stream_values(self._data_in, self._scaling)]
 
     def evaluate(self, answers: list[list[int]], durations: list[int]) -> dict:
         # Each value needs two frames (write, trigger) and the DUT answers two frames later
         data_out = np.asarray(answers[0][2::2]) / self._scaling
-        return {"process_time": durations[0], "data_in": self.settings.get_data_in, "data_out": data_out}
+        return {"process_time": durations[0], "data_in": self._data_in, "data_out": data_out}
+
+    def check(self, result: dict) -> bool:
+        return np.array_equal(result["data_out"], result["data_in"])
 
     def plot(self, result: dict, path: Path, block_plot: bool) -> None:
         num_samples = result["data_in"].shape[0]

@@ -6,7 +6,7 @@ import pytest
 import elasticai.fpga_testing as fpga_testing
 from elasticai.fpga_testing import get_path_to_project
 
-from .structure import copy_oss_cad_scripts, init_project_folder, set_makefile_target
+from .structure import copy_oss_cad_scripts, set_makefile_target
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -16,15 +16,6 @@ def path():
         rmtree(path_dst)
 
     yield path_dst
-
-
-def test_init_project_folder(path: Path) -> None:
-    checks = ["runs", "config", "scripts", "designs"]
-
-    init_project_folder(new_folder="temp_test/main")
-    assert path.exists()
-    for folder in checks:
-        assert (path / folder).exists()
 
 
 def test_copy_scripts_init(path: Path) -> None:
@@ -38,7 +29,6 @@ def test_copy_scripts_init(path: Path) -> None:
     check_main = ["Makefile", "fpga.nix", "devenv.nix", "devenv.yaml"]
     check_main.sort()
 
-    init_project_folder(new_folder="temp_test/main")
     copy_oss_cad_scripts(dst=path)
 
     files_scripts = [file.name for file in (path / "scripts").glob("*.mk")]
@@ -61,7 +51,6 @@ def test_copy_scripts_reinit(path: Path) -> None:
     check_main = ["Makefile", "fpga.nix", "devenv.nix", "devenv.yaml"]
     check_main.sort()
 
-    init_project_folder(new_folder="temp_test/main")
     copy_oss_cad_scripts(dst=path)
     files_timestamp_init = dict()
     for file in path.rglob("*"):
@@ -90,7 +79,6 @@ def test_copy_scripts_reinit(path: Path) -> None:
 
 
 def test_copy_scripts_keeps_existing_main_files(path: Path) -> None:
-    init_project_folder(new_folder="temp_test/main")
     copy_oss_cad_scripts(dst=path)
     (path / "Makefile").write_text("DEVICE = CCGM1A1\n")
     (path / "fpga.nix").write_text("{ }\n")
@@ -103,7 +91,6 @@ def test_copy_scripts_keeps_existing_main_files(path: Path) -> None:
 
 def test_copy_scripts_copies_missing_main_files(path: Path) -> None:
     path_template = Path(fpga_testing.__file__).parent / "template" / "oss_cad"
-    init_project_folder(new_folder="temp_test/main")
     copy_oss_cad_scripts(dst=path)
     (path / "Makefile").unlink()
     (path / "fpga.nix").unlink()

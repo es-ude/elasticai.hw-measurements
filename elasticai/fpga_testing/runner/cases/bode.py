@@ -1,11 +1,10 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from matplotlib import pyplot as plt
-from scipy.signal import find_peaks
+from scipy.signal import find_peaks, firwin, freqs, freqz, iirfilter
 
-from elasticai.fpga_testing._helper import FilterElement
 from elasticai.fpga_testing._helper.signal_generator import generate_noise, generate_sinusoidal_waveform
 from elasticai.fpga_testing.runner.cases.base import ExperimentCase
 from elasticai.hw_measurements.plots import get_plot_color, save_figure
@@ -19,17 +18,13 @@ class SettingsBode:
     freq_stop: float
     total_steps: int
     num_iterations_period: int
-    bitwidth_filter: int
     signed_data: bool
     # Parameters for Reference Filter Design
-    ref_filter_apply: bool
     ref_filter_order: int
     ref_filter_iir: bool
     ref_filter_corner: list
     ref_filter_ftype: str
     ref_filter_btype: str
-    # Plot Options
-    plot_transient: bool
 
     @property
     def get_frequency_range_log(self) -> list:
@@ -42,15 +37,12 @@ DefaultSettingsBode = SettingsBode(
     freq_stop=1e3,
     total_steps=11,
     num_iterations_period=10,
-    bitwidth_filter=16,
     signed_data=True,
-    ref_filter_apply=True,
     ref_filter_order=2,
     ref_filter_iir=True,
     ref_filter_corner=[100],
     ref_filter_ftype="butter",
     ref_filter_btype="low",
-    plot_transient=True,
 )
 
 
@@ -62,7 +54,7 @@ class FilterCase(ExperimentCase[SettingsBode]):
     _waveforms: list[np.ndarray]
 
     def default_settings(self) -> SettingsBode:
-        return replace(DefaultSettingsBode, bitwidth_filter=self.header.bitwidth_output)
+        return DefaultSettingsBode
 
     @property
     def is_signed(self) -> bool:
@@ -70,7 +62,7 @@ class FilterCase(ExperimentCase[SettingsBode]):
 
     @property
     def _scaling(self) -> int:
-        return self.device.get_data_scaling_value(self.settings.bitwidth_filter)
+        return self.frames.get_data_scaling_value(self.header.bitwidth_output)
 
     def generate_sinusoidal_signal(
         self, f_sig: float, no_periods: int = 10, sigma_noise=0.0
@@ -87,12 +79,12 @@ class FilterCase(ExperimentCase[SettingsBode]):
             f_sig=f_sig,
             fs=self.settings.sampling_rate,
             no_periods=no_periods,
-            bitwidth=self.settings.bitwidth_filter,
+            bitwidth=self.header.bitwidth_output,
             signed_out=self.settings.signed_data,
         )
         if sigma_noise > 0.0:
             data_signal += generate_noise(
-                time=discrete_time, sigma=sigma_noise, bit=self.settings.bitwidth_filter
+                time=discrete_time, sigma=sigma_noise, bit=self.header.bitwidth_output
             )
         return discrete_time, data_signal
 
@@ -101,16 +93,12 @@ class FilterCase(ExperimentCase[SettingsBode]):
         self._waveforms = [
             self.generate_sinusoidal_signal(f, self.settings.num_iterations_period)[1] for f in f_sig
         ]
-        return [
-            self.frames.preparing_data_streaming_architecture(
-                signal=waveform, bit_position_start=self._scaling, is_signed=self.is_signed
-            )
-            for waveform in self._waveforms
-        ]
+        return [self._stream_values(waveform, self._scaling) for waveform in self._waveforms]
 
     def evaluate(self, answers: list[list[int]], durations: list[int]) -> dict:
         f_sig, bode_ref = self.generate_func_variables()
-        data_out = [np.asarray(answer) / self._scaling for answer in answers]
+        # Each value needs two frames (write, trigger) and the DUT answers two frames later
+        data_out = [np.asarray(answer[2::2]) / self._scaling for answer in answers]
         bode = [
             self.extract_gain_phase(f_sig=f, xin=xin, xout=xout)
             for f, xin, xout in zip(f_sig, self._waveforms, data_out)
@@ -181,16 +169,33 @@ class FilterCase(ExperimentCase[SettingsBode]):
             num=self.settings.total_steps,
             endpoint=True,
         )
-        emu_filter = FilterElement(
-            N=self.settings.ref_filter_order,
-            fs=self.settings.sampling_rate,
-            f_filter=self.settings.ref_filter_corner,
-            ftype=self.settings.ref_filter_ftype,
-            btype=self.settings.ref_filter_btype,
-            use_iir_filter=self.settings.ref_filter_iir,
+        return f_sig, filter_response(f_sig, self.settings)
+
+
+def filter_response(freq: np.ndarray, settings: SettingsBode) -> dict:
+    """Gain and phase of the reference filter
+    Args:
+        freq:           Numpy array with frequencies
+        settings:       Settings with the reference filter
+    Return:
+        Dictionary with the gain and the phase (°) for each frequency
+    """
+    order, corner = settings.ref_filter_order, np.array(settings.ref_filter_corner, dtype=float)
+    btype = {"low": "lowpass", "high": "highpass"}.get(
+        settings.ref_filter_btype, settings.ref_filter_btype
+    )
+    if settings.ref_filter_iir:
+        coeff_b, coeff_a = iirfilter(
+            N=order, Wn=np.squeeze(corner), btype=btype, ftype=settings.ref_filter_ftype, analog=True
         )
-        emu_bode = emu_filter.freq_response(f_sig)
-        return f_sig, emu_bode
+        response = freqs(coeff_b, coeff_a, worN=freq)[1]
+    else:
+        if btype == "all":  # Only a delay
+            coeff_b = np.eye(order + 1)[order]
+        else:
+            coeff_b = firwin(order, cutoff=corner, fs=settings.sampling_rate, pass_zero=btype)
+        response = freqz(coeff_b, fs=settings.sampling_rate, worN=freq)[1]
+    return {"gain": np.abs(response), "phase": np.angle(response, deg=True)}
 
 
 def plot_bode(f_sig: np.ndarray, data_dut: dict, path: str = "", block_plot: bool = False) -> None:

@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -10,93 +10,135 @@ from elasticai.hw_measurements.plots import get_plot_color, save_figure
 
 @dataclass
 class SettingsMult:
-    input_size: int
-    bitwidth_data: int
-    step_size: int
+    num_values: int  # Different values of each input
     signed_data: bool
 
-    @property
-    def generate_data_unsigned(self) -> np.ndarray:
-        return np.linspace(
-            start=0,
-            stop=(2**self.bitwidth_data) - 1,
-            num=int((2**self.bitwidth_data) / self.step_size),
-            endpoint=True,
-            dtype=int,
-        )
-
-    @property
-    def generate_data_signed(self) -> np.ndarray:
-        return self.generate_data_unsigned - 2 ** (self.bitwidth_data - 1)
-
-    @property
-    def get_data(self) -> np.ndarray:
-        return self.generate_data_signed if self.signed_data else self.generate_data_unsigned
+    def get_data(self, bitwidth: int) -> np.ndarray:
+        num = min(self.num_values, 2**bitwidth)
+        data = np.linspace(start=0, stop=2**bitwidth - 1, num=num, dtype=int)
+        return data - 2 ** (bitwidth - 1) if self.signed_data else data
 
 
-DefaultSettingsMult = SettingsMult(input_size=2, bitwidth_data=8, step_size=8, signed_data=True)
+DefaultSettingsMult = SettingsMult(num_values=32, signed_data=True)
 
 
-class MathCase(ExperimentCase[SettingsMult]):
-    """Testing arithmetic operations (e.g. multiplication) with all input combinations"""
+class MultCase(ExperimentCase[SettingsMult]):
+    """Testing SKELETON_MULT with all input combinations"""
 
-    name = "math"
-    config_label = "Math"
+    name = "mult"
+    config_label = "Mult"
 
     def default_settings(self) -> SettingsMult:
-        return replace(
-            DefaultSettingsMult,
-            input_size=self.header.num_inputs,
-            bitwidth_data=self.header.bitwidth_input,
-        )
+        return DefaultSettingsMult
 
     @property
     def is_signed(self) -> bool:
         return self.settings.signed_data
 
+    @property
+    def _data(self) -> np.ndarray:
+        return self.settings.get_data(self.header.bitwidth_input)
+
     def get_data_input(self, data: np.ndarray) -> np.ndarray:
-        match self.header.num_inputs:
-            case 1:
-                data_asym = [[x] for x in data]
-            case 2:
-                data_asym = [[x, y] for x in data for y in data]
-            case _:
-                data_asym = list()
-        return np.array(data_asym, dtype=int)
+        return np.array([[x, y] for x in data for y in data], dtype=int)
 
     def get_data_output_reference(self, data: np.ndarray) -> np.ndarray:
-        match self.header.num_inputs:
-            case 1:
-                data_asym = data.tolist()
-            case 2:
-                data_asym = [x for val in data for x in (val * data)]
-            case _:
-                data_asym = list()
-        return np.array(data_asym, dtype=int)
+        # The device transmits only the upper bits, if the result does not fit into the data field
+        shift = max(0, 2 * self.header.bitwidth_input - self.header.bitwidth_output)
+        return np.outer(data, data).flatten() >> shift
 
     def stimuli(self) -> list[bytes]:
-        return [
-            self.frames.preparing_data_arithmetic_architecture(
-                signal=self.get_data_input(self.settings.get_data).tolist(),
-                bit_position_start=self.device.get_data_scaling_value(self.header.bitwidth_input),
-                is_signed=self.is_signed,
-            )
+        p = self.frames
+        scaling = p.get_data_scaling_value(self.header.bitwidth_input)
+        frames = [
+            b"".join(p.write(adr, int(x) * scaling, self.is_signed) for adr, x in enumerate(inputs))
+            + p.trigger()
+            for inputs in self.get_data_input(self._data)
         ]
+        return [b"".join(frames) + p.empty()]
 
     def evaluate(self, answers: list[list[int]], durations: list[int]) -> dict:
         step = 1 + self.header.num_inputs
-        scaling = self.device.get_data_scaling_value(self.header.bitwidth_output)
-        data_used = self.settings.get_data
+        scaling = self.frames.get_data_scaling_value(self.header.bitwidth_output)
         return {
             "process_time": durations,
-            "data_in": [data_used],
+            "data_in": [self._data],
             "data_out": [np.asarray(answers[0][step::step]) / scaling],
-            "data_ref": [self.get_data_output_reference(data_used)],
+            "data_ref": [self.get_data_output_reference(self._data)],
         }
+
+    def check(self, result: dict) -> bool:
+        return np.array_equal(result["data_out"][0], result["data_ref"][0])
 
     def plot(self, result: dict, path: Path, block_plot: bool) -> None:
         plot_mult_arithmetic(
             result["data_out"][0], result["data_ref"][0], path2save=path.as_posix(), block_plot=block_plot
+        )
+
+
+@dataclass
+class SettingsMac:
+    num_runs: int  # Random input vectors
+    bits_scale_bias: int  # Parameters of SKELETON_MAC, they are not part of the header
+    bits_scale_dout: int
+
+
+DefaultSettingsMac = SettingsMac(num_runs=50, bits_scale_bias=0, bits_scale_dout=0)
+
+
+class MacCase(ExperimentCase[SettingsMac]):
+    """Testing SKELETON_MAC with random values. Its inputs are the bias, the data and the weights"""
+
+    name = "mac"
+    config_label = "MAC"
+
+    def default_settings(self) -> SettingsMac:
+        return DefaultSettingsMac
+
+    @property
+    def is_signed(self) -> bool:
+        return True
+
+    def measure(self) -> dict:
+        data_in = self.get_data_input()
+        scaling_in = self.frames.get_data_scaling_value(self.header.bitwidth_input)
+        scaling_out = self.frames.get_data_scaling_value(self.header.bitwidth_output)
+        data_out = list()
+        for inputs in data_in:
+            self.device.write_data([int(x) * scaling_in for x in inputs], is_signed=True)
+            self.device.start()
+            self.device.wait_until_ready()
+            data_out += self.device.read_data(1, is_signed=True)
+        return {
+            "data_in": data_in,
+            "data_out": np.array(data_out) // scaling_out,
+            "data_ref": self.get_data_output_reference(data_in),
+        }
+
+    def get_data_input(self) -> np.ndarray:
+        limit = 2 ** (self.header.bitwidth_input - 1)
+        data = np.random.randint(-limit, limit, size=(self.settings.num_runs, self.header.num_inputs))
+        # Smaller values in the first half, otherwise most of the results are clamped
+        small = max(1, round(np.sqrt(limit / (self.header.num_inputs // 2))))
+        half = self.settings.num_runs // 2
+        data[:half, 1:] = np.random.randint(-small, small + 1, size=data[:half, 1:].shape)
+        return data
+
+    def get_data_output_reference(self, data_in: np.ndarray) -> np.ndarray:
+        num_params = self.header.num_inputs // 2
+        bias, data, weights = np.split(data_in.astype(np.int64), [1, 1 + num_params], axis=1)
+        total = (bias[:, 0] << self.settings.bits_scale_bias) + (data * weights).sum(axis=1)
+        shift = self.settings.bits_scale_dout
+        limit = 2 ** (self.header.bitwidth_output - 1)
+        # MAC_CORE rounds half up and clamps the result
+        return np.clip((total + ((1 << shift) >> 1)) >> shift, -limit, limit - 1)
+
+    def check(self, result: dict) -> bool:
+        return np.array_equal(result["data_out"], result["data_ref"])
+
+    def plot(self, result: dict, path: Path, block_plot: bool) -> None:
+        plot_mult_arithmetic(
+            result["data_out"], result["data_ref"], path2save=path.as_posix(), block_plot=block_plot
         )
 
 

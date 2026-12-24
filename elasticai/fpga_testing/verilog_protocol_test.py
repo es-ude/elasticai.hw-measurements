@@ -1,6 +1,7 @@
 import pytest
 
-from .definitions import ProtocolRegisterID
+from elasticai.fpga_testing.definitions import ProtocolRegisterID, StatusDUT
+
 from .verilog_protocol import VerilogProtocol
 
 
@@ -76,3 +77,70 @@ def test_header_request_and_decode(bitwidth_data: int, num_delay: int) -> None:
     assert (result.num_duts, result.dut_type, result.num_inputs) == (3, 2, 4000)
     assert (result.num_outputs, result.bitwidth_input, result.bitwidth_output) == (3000, 12, 14)
     assert result.dut_id == 0xFEDC_BA98_7654_3210
+
+
+def test_decode_header_separates_clock_cycles_from_the_other_fields() -> None:
+    protocol = VerilogProtocol(bitwidth_data=16, bitwidth_adr=6)
+    value = (0xA5 << 64) | (0xFFFFF << 44) | (3 << 38) | (4 << 34) | (8 << 5) | 16
+    words = [(value >> (16 * adr)) & 0xFFFF for adr in reversed(range(8))]
+    answer = protocol.empty() * 2 + b"".join(protocol.write(0, word) for word in words)
+
+    result = protocol.decode_header(answer)
+
+    assert (result.dut_id, result.clock_cycles) == (0xA5, 0xFFFFF)
+    assert (result.num_duts, result.dut_type) == (3, 4)
+    assert (result.bitwidth_input, result.bitwidth_output) == (8, 16)
+
+
+@pytest.mark.parametrize("value, expected", [(1, 2**15), (15, 2**1), (16, 1)])
+def test_get_scaling_value(value: int, expected: int) -> None:
+    assert VerilogProtocol(bitwidth_data=16).get_data_scaling_value(value) == expected
+
+
+@pytest.mark.parametrize("value", [0, 18])
+def test_get_scaling_value_outofrange(value: int) -> None:
+    with pytest.raises(ValueError):
+        VerilogProtocol(bitwidth_data=16).get_data_scaling_value(value)
+
+
+def test_stop_uses_its_own_control_bit() -> None:
+    assert VerilogProtocol(bitwidth_data=16, bitwidth_adr=6).stop() == bytes([0b00010000, 0, 0])
+
+
+@pytest.mark.parametrize("bitwidth_data, first_adr", [(8, 16), (16, 8), (32, 4)])
+def test_status(bitwidth_data: int, first_adr: int) -> None:
+    protocol = VerilogProtocol(bitwidth_data=bitwidth_data, bitwidth_adr=6)
+    num_words = 32 // bitwidth_data
+    words = [protocol.header(first_adr + idx) for idx in range(num_words)]
+    assert protocol.status_request(num_delay=1) == b"".join(words) + protocol.empty()
+
+    value = (0x1234 << 16) | 0b1110
+    mask = 2**bitwidth_data - 1
+    answer = [protocol.empty()] + [
+        protocol.write(0, (value >> (idx * bitwidth_data)) & mask) for idx in range(num_words)
+    ]
+    assert protocol.decode_status(b"".join(answer)) == StatusDUT(
+        is_busy=False, is_done=True, is_overflow=True, is_mod_ready=True, num_results=0x1234
+    )
+
+
+@pytest.mark.parametrize("bitwidth, num_words", [(0, 1), (8, 1), (12, 2), (24, 3)])
+def test_values_with_several_words(bitwidth: int, num_words: int) -> None:
+    protocol = VerilogProtocol(bitwidth_data=8, bitwidth_adr=14)
+    values = [-3, 100, -128]
+    frames = protocol.write_values(values, adr_start=4, bitwidth=bitwidth, is_signed=True)
+    assert len(protocol.split(frames)) == 3 * num_words
+    assert protocol.split(frames)[0] == protocol.write(4, 0xFD)  # Lowest word first
+    assert len(protocol.split(protocol.read_values(3, bitwidth=bitwidth))) == 3 * num_words
+
+    extended = b"".join(
+        protocol.write(0, (value >> (8 * word)) & 0xFF) for value in values for word in range(num_words)
+    )
+    assert protocol.decode_values(extended, bitwidth, is_signed=True) == values
+
+
+def test_value_which_is_too_large() -> None:
+    with pytest.raises(OverflowError):
+        VerilogProtocol(bitwidth_data=8, bitwidth_adr=14).write_values(
+            [2048], bitwidth=12, is_signed=True
+        )

@@ -1,7 +1,8 @@
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
+from time import monotonic, time_ns
 
-from elasticai.fpga_testing.definitions import ConfigurationDUT
+from elasticai.fpga_testing.definitions import ConfigurationDUT, StatusDUT
 from elasticai.fpga_testing.interface_handler import InterfaceHandler
 from elasticai.fpga_testing.verilog_protocol import VerilogProtocol
 
@@ -30,11 +31,6 @@ class InterfaceRunner:
         self._handler = handler
         self._num_delay_messages = num_delay_messages
         self._protocol = VerilogProtocol(bitwidth_data=bitwidth_data, bitwidth_adr=bitwidth_adr)
-
-    @property
-    def protocol(self) -> VerilogProtocol:
-        """Protocol with the bitwidths of this device"""
-        return self._protocol
 
     @property
     def is_active(self) -> bool:
@@ -67,15 +63,6 @@ class InterfaceRunner:
             if not was_active:
                 self.close()
 
-    def get_data_scaling_value(self, bitwidth_data: int) -> int:
-        """Factor for placing data with less bits at the top of the data field
-        :param bitwidth_data:   Number of bits of the data
-        :return:                Scaling factor
-        """
-        if not 0 < bitwidth_data <= self._protocol.bitwidth_data:
-            raise ValueError(f"Bitwidth value {bitwidth_data} is out of range")
-        return 2 ** (self._protocol.bitwidth_data - bitwidth_data)
-
     def get_dut_config(self, num_target: int) -> ConfigurationDUT:
         """Function for calling the header configuration of implemented device on target device
         :param num_target:  Number of target device
@@ -83,7 +70,7 @@ class InterfaceRunner:
         """
         request = self._protocol.header_request(num_target, self._num_delay_messages)
         with self._connected():
-            answer = self._handler.transfer(request)
+            answer = self._handler.fpga_transfer_data(request)
         return self._protocol.decode_header(answer, self._num_delay_messages)
 
     def get_dut_configs(self) -> dict[int | str, ConfigurationDUT]:
@@ -95,72 +82,115 @@ class InterfaceRunner:
             return {slot: self.get_dut_config(slot) for slot in range(1, num_duts + 1)}
 
     def do_reset(self) -> None:
-        """Resetting actual definitions on the device (depends on the runtime API)
+        """Resetting the logic of the FPGA. Afterwards no DUT is selected
         :return:    None
+        :raises NotImplementedError:   If the board has no reset line (e.g. Arty A7 over UART)
         """
+        self._handler.fpga_do_logic_reset()
 
     def select_device_for_testing(self, num_dut: int) -> None:
         """Selecting the Device under Test (DUT) on target device
         :param num_dut: Number of DUT
         :return:        None
         """
-        self._handler.transfer(self._protocol.select_dut(num_dut))
+        self._handler.fpga_transfer_data(self._protocol.select_dut(num_dut))
 
-    def set_led_mcu(self, state: bool) -> None:
-        """Setting the LED MCU state (depends on the runtime API)
-        :param state:   True if LED MCU is on, False otherwise
+    def start(self) -> None:
+        """Starting one run of the selected DUT, ignored by the device as long as the DUT is busy
         :return:        None
         """
+        self._handler.fpga_transfer_data(self._protocol.trigger())
+
+    def stop(self) -> None:
+        """Stopping the selected DUT, which resets it. Its inputs have to be written again before the next start
+        :return:        None
+        """
+        self._handler.fpga_transfer_data(self._protocol.stop())
+
+    def get_status(self) -> StatusDUT:
+        """Reading the status of the selected DUT
+        :return:        Status with busy, done, overflow, MOD_RDY and number of results
+        """
+        answer = self._handler.fpga_transfer_data(self._protocol.status_request(self._num_delay_messages))
+        return self._protocol.decode_status(answer, self._num_delay_messages)
+
+    def wait_until_ready(self, timeout: float = 1.0) -> StatusDUT:
+        """Waiting until the selected DUT is not busy anymore
+        :param timeout:     Longest time in seconds
+        :return:            Last status. is_done is False, if the run has no result (e.g. stopped or decimator)
+        :raises TimeoutError:  If the DUT is still busy
+        """
+        end = monotonic() + timeout
+        while (status := self.get_status()).is_busy:
+            if monotonic() > end:
+                raise TimeoutError(f"The DUT is still busy after {timeout} s")
+        return status
+
+    def write_data(
+        self, values: Sequence[int], adr_start: int = 0, bitwidth: int = 0, is_signed: bool = False
+    ) -> None:
+        """Writing input values into the selected DUT
+        :param values:      Values as they are expected by the DUT
+        :param adr_start:   Address of the first value
+        :param bitwidth:    Bitwidth of a value (0: the one of the data field), wider ones take several addresses
+        :param is_signed:   True if the values are signed
+        :return:            None
+        """
+        frames = self._protocol.write_values(values, adr_start, bitwidth, is_signed)
+        for packet in self._split_into_packets(frames):
+            self._handler.fpga_transfer_data(packet)
+
+    def read_data(
+        self, num_values: int, adr_start: int = 0, bitwidth: int = 0, is_signed: bool = False
+    ) -> list[int]:
+        """Reading output values of the selected DUT
+        :param num_values:  Number of values
+        :param adr_start:   Address of the first value
+        :param bitwidth:    Bitwidth of a value (0: the one of the data field), wider ones take several addresses
+        :param is_signed:   True if the values are signed
+        :return:            List with the values
+        """
+        frames = self._protocol.read_values(num_values, adr_start, bitwidth)
+        return self._transmit(frames, bitwidth, is_signed)[0]
 
     def set_led_fpga(self, state: bool) -> None:
         """Setting the LED FPGA state
         :param state:   True if LED FPGA is on, False otherwise
         :return:        None
         """
-        self._handler.transfer(self._protocol.set_led(state))
+        self._handler.fpga_transfer_data(self._protocol.set_led(state))
 
     def toggle_led_fpga(self) -> None:
         """Toggling the LED FPGA state
         :return:        None
         """
-        self._handler.transfer(self._protocol.toggle_led())
+        self._handler.fpga_transfer_data(self._protocol.toggle_led())
 
-    @property
-    def get_slicing_position(self) -> int:
-        """Returning the slicing position to start extracting information
-        :return:     Integer with number of delay messages to get right answer
-        """
-        return self._num_delay_messages
-
-    def slice_data_for_transmission(self, data: bytes) -> list[bytes]:
-        """Preparing the all byte messages with grouped RX/TX packages for transmission
-        :param data:    Byte array to slice
-        :return:        List of byte array to send
+    def _split_into_packets(self, data: bytes) -> list[bytes]:
+        """Grouping the frames of a stream into the packets of one transmission
+        :param data:    Bytes of all frames
+        :return:        List with the packets
         """
         frames = self._protocol.split(data)
         return [
             b"".join(frames[i : i + self._buffer_size]) for i in range(0, len(frames), self._buffer_size)
         ]
 
-    def slice_data_from_transmission(self, data: bytes, is_signed: bool) -> list[int]:
-        """Post-processing the returned bytes from deviced to listed integers
-        :param data:        Byte array from device
-        :param is_signed:   True if data is signed, False otherwise
-        :return:            List of integers with data content from device
+    def _transmit(
+        self, stream: bytes, bitwidth: int = 0, is_signed: bool = False
+    ) -> tuple[list[int], int]:
+        """Sending frames and receiving their answers
+        :param stream:      Bytes of all frames
+        :param bitwidth:    Bitwidth of a value (0: the one of the data field), see read_data()
+        :param is_signed:   True if the data of the answers is signed
+        :return:            Values of the answers and the duration of the transmission in ns
         """
-        frames = self._protocol.split(data)[self._num_delay_messages :]
-        return [self._protocol.parse(frame, is_signed) for frame in frames]
-
-    def do_inference(self, data: bytes) -> bytes:
-        """Doing the inference from Computer to FPGA with sending data frame
-        :param data:    Data with bytes to send
-        :return:        Bytes with data from board
-        """
-        return self._handler.transfer(data)
-
-    def do_inference_empty(self, num_cycles: int) -> bytes:
-        """Doing N cycles for empty inference from Computer to FPGA just to get last samples from experiment
-        :param num_cycles:  Number of cycles to run
-        :return:            Bytes with data from board
-        """
-        return b"".join(self._handler.transfer(self._protocol.empty()) for _ in range(num_cycles))
+        packets = self._split_into_packets(stream)
+        start = time_ns()
+        answer = b"".join(self._handler.fpga_transfer_data(packet) for packet in packets)
+        duration = time_ns() - start
+        # Empty frames for getting the delayed answers
+        for _ in range(self._num_delay_messages):
+            answer += self._handler.fpga_transfer_data(self._protocol.empty())
+        answer = answer[self._num_delay_messages * self._protocol.num_bytes :]
+        return self._protocol.decode_values(answer, bitwidth, is_signed), duration

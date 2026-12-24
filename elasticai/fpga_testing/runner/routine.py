@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,7 +9,8 @@ from elasticai.fpga_testing.runner.cases import (
     EchoCase,
     ExperimentCase,
     FilterCase,
-    MathCase,
+    MacCase,
+    MultCase,
     RamCase,
     RomCase,
 )
@@ -19,7 +20,8 @@ CASES: dict[ConfigurationID, type[ExperimentCase]] = {
     ConfigurationID.Echo: EchoCase,
     ConfigurationID.ROM_LUT: RomCase,
     ConfigurationID.RAM: RamCase,
-    ConfigurationID.Math: MathCase,
+    ConfigurationID.MULT: MultCase,
+    ConfigurationID.MAC: MacCase,
     ConfigurationID.Filters: FilterCase,
 }
 
@@ -46,11 +48,14 @@ def run_embedded_test(
     device: Callable[..., InterfaceRunner],
     settings: ExperimentSettings = DefaultSettingsExp,
     show_plots: bool = True,
+    cases: Mapping[int, Callable[..., ExperimentCase]] | None = None,
 ) -> list[Path]:
     """Function for running the on-device test cases of all DUTs on the device with a selected type
     :param device:              Device class (or function), which is called with host and returns the device
     :param settings:            ExperimentSettings object (used, if there is no settings file yet)
     :param show_plots:          If true, showing and blocking the results
+    :param cases:               Own test cases for DUT types (class or function, called with device and slot). They are
+                                always run and replace the case of this package for the same type
     :return:                    List with Path to actual test saving folder
     """
     settings = YamlConfigHandler(
@@ -60,20 +65,24 @@ def run_embedded_test(
     ).get_class(ExperimentSettings)
     dut = device(host=settings.host)
 
+    cases = dict(cases or {})
+    available: dict[int, Callable[..., ExperimentCase]] = {**CASES, **cases}
     # The slot selects the skeleton in Verilog, its type (from the header) selects the test case
     selected = [
         (slot, config.dut_type)
         for slot, config in dut.get_dut_configs().items()
-        if config.dut_type in settings.selected_dut
+        if config.dut_type in settings.selected_dut or config.dut_type in cases
     ]
     for _, dut_type in selected:
         if dut_type == ConfigurationID.Nothing:
             raise ValueError("This testcase uses no structure - It is just disabling the environment")
-        if dut_type not in CASES:
-            raise NotImplementedError(f"No test case for DUT type {dut_type} available")
+        if dut_type not in available:
+            raise NotImplementedError(
+                f"No test case for DUT type {dut_type} ({ConfigurationID(dut_type).name}) available, add it with cases"
+            )
 
     list_paths = list()
     for idx, (slot, dut_type) in enumerate(selected):
-        case = CASES[ConfigurationID(dut_type)](device=dut, slot=slot)
+        case = available[dut_type](device=dut, slot=slot)
         list_paths.append(case.run(block_plot=show_plots and idx == len(selected) - 1))
     return list_paths

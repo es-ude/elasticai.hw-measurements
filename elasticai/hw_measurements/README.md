@@ -33,8 +33,7 @@ and check if the device is listed
 ### Raspberry Pi Setup
 1. Go to https://www.rohde-schwarz.com/ch/applikationen/r-s-visa-application-note_56280-148812.html and install the VISA setup for Raspbian
 2. Create then start a virtual environment in the project directory using `uv sync`
-3. Ensure `setup.py` exists in the project root directory and install via pip `pip install -e .`
-4. Run the examples to ensure everything works fine, install missing packages manually with pip if not
+3. Run the examples to ensure everything works fine
 
 
 ## Notes / Errors for using the lab devices

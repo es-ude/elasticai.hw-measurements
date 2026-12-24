@@ -5,7 +5,7 @@ from elasticai.hw_measurements.driver import DriverDMM6500
 if __name__ == "__main__":
     # Try connecting to device and reset it
     dmm = DriverDMM6500()
-    dmm.serial_start()
+    dmm.serial_open()
     dmm.do_reset()
     
     # Measure AC voltage with 100 V range

@@ -104,7 +104,7 @@ class DriverNGUX01:
         self._logger.debug(f"Found {len(list_right_com)} COM ports available")
         return list_right_com
 
-    def serial_start(self, do_reset: bool = False) -> None:
+    def serial_open(self, do_reset: bool = False) -> None:
         """Open the serial connection to device"""
         list_dev = scan_instruments(self)
         if system() == "Linux":

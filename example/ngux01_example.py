@@ -4,7 +4,7 @@ from elasticai.hw_measurements.driver import DriverNGUX01
 if __name__ == '__main__':
     # Try connecting to the device and reset it
     ngu = DriverNGUX01()
-    ngu.serial_start()
+    ngu.serial_open()
     ngu.do_reset()
     
     # Set 50k samples per second and 6 seconds of runtime for FastLog, then run it. Beep twice when finished

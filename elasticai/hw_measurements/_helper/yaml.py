@@ -82,7 +82,9 @@ class YamlConfigHandler:
 
         equal_chck = template_used.keys() == real_used.keys()
         if not equal_chck:
-            raise RuntimeError("Config file not valid! - Please check and remove actual config file!")
+            raise RuntimeError(
+                f"Config file not valid! - Please check and remove actual config file: {self.path2chck}"
+            )
         else:
             return template_used.keys() == real_used.keys()
 

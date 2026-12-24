@@ -111,7 +111,7 @@ class DriverRTM3004(DriverMXO4X):
         if self.SerialActive:
             self._firmware_version = id_back.split(",")[-1]
 
-    def serial_start(self, do_reset: bool = False) -> None:
+    def serial_open(self, do_reset: bool = False) -> None:
         """Open the serial connection to device if it is found
         Args:
             do_reset: reset device during initialisation

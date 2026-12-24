@@ -46,7 +46,7 @@ class TestHandlerDAC:
         self._en_debug = en_debug
         if not self._en_debug and not only_plot:
             self._hndl_daq = DriverDMM6500()
-            self._hndl_daq.serial_start_known_target(resource_name=com_sets.com_dmm, do_reset=True)
+            self._hndl_daq.serial_open_known_target(resource_name=com_sets.com_dmm, do_reset=True)
             self._hndl_daq.do_beep()
 
     def get_overview_folder(self) -> list:

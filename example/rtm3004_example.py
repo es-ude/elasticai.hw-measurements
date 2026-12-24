@@ -6,7 +6,7 @@ from time import sleep
 if __name__ == '__main__':
     # Try connecting to the device and reset it
     rtm = DriverRTM3004()
-    rtm.serial_start()
+    rtm.serial_open()
     rtm.do_reset()
     
     # Generate a sine wave with exponentially increasing frequency

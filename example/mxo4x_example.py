@@ -6,7 +6,7 @@ from elasticai.hw_measurements.units import KHz, MHz
 if __name__ == '__main__':
     # Try connecting to the device, reset it and display the waveform GUI with a sample text
     mx = DriverMXO4X()
-    mx.serial_start()
+    mx.serial_open()
     mx.do_reset()
     mx.set_display_activation(True)
     mx.set_static_display_text("Hello World!")

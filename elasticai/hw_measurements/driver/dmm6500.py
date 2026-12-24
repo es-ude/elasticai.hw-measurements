@@ -55,7 +55,7 @@ class DriverDMM6500:
         id_back = self.get_id()
         self.SerialActive = self._device_name_chck in id_back
 
-    def serial_start_known_target(self, resource_name: str, do_reset: bool = False) -> None:
+    def serial_open_known_target(self, resource_name: str, do_reset: bool = False) -> None:
         """Open the serial connection to device directly"""
         rm = pyvisa.ResourceManager()
         self.SerialDevice = rm.open_resource(resource_name)
@@ -88,7 +88,7 @@ class DriverDMM6500:
         self._logger.debug(f"Found {len(list_right_com)} COM ports available")
         return list_right_com
 
-    def serial_start(self, do_reset: bool = False, do_beep: bool = True) -> None:
+    def serial_open(self, do_reset: bool = False, do_beep: bool = True) -> None:
         """Open the serial connection to device
         :param do_reset:    Reset the DAQ device
         :param do_beep:     Do a beep on DAQ device after init done

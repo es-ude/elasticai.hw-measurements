@@ -375,6 +375,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+hardware = [
+    { name = "fpga-build-tools" },
+]
 instruments = [
     { name = "pyvisa" },
     { name = "pyvisa-py" },
@@ -386,7 +389,7 @@ simulation = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "elasticai-hw-measurements", extra = ["instruments", "simulation"] },
+    { name = "elasticai-hw-measurements", extra = ["hardware", "instruments", "simulation"] },
     { name = "hatch-vcs" },
     { name = "hatchling" },
 ]
@@ -417,6 +420,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "cocotb", marker = "extra == 'simulation'", specifier = ">=2.0.1" },
+    { name = "fpga-build-tools", marker = "extra == 'hardware'", git = "https://github.com/AErbsloeh/fpga_build_tools?rev=v0.1.1" },
     { name = "h5py", specifier = ">=3.14.0" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "numpy", specifier = ">=2.2.2" },
@@ -428,11 +432,11 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.15.3" },
     { name = "tqdm", specifier = ">=4.67.1" },
 ]
-provides-extras = ["instruments", "simulation"]
+provides-extras = ["hardware", "instruments", "simulation"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "elasticai-hw-measurements", extras = ["instruments", "simulation"] },
+    { name = "elasticai-hw-measurements", extras = ["instruments", "simulation", "hardware"] },
     { name = "hatch-vcs", specifier = ">=0.4.0" },
     { name = "hatchling", specifier = ">=1.27.0" },
 ]
@@ -518,6 +522,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/dd/1e/3ff1a9b523058c2eeb6a9d50f5574e2a738200d0d94107d5bc4105e8da3f/fonttools-4.63.0-cp314-cp314t-win_amd64.whl", hash = "sha256:6d4741eb179121cab9eea4cb2393d24492373a260d7945006358c08cfbf45419", size = 2425829, upload-time = "2026-05-14T12:04:26.829Z" },
     { url = "https://files.pythonhosted.org/packages/2c/47/c99d5268f354002ce80f8d029cd9d7d872969da1de8b93d32de4dc56d6f4/fonttools-4.63.0-py3-none-any.whl", hash = "sha256:445af2eab030a16b9171ea8bdda7ebf7d96bda2df88ee182a464252f6e05e20d", size = 1164562, upload-time = "2026-05-14T12:04:29.092Z" },
 ]
+
+[[package]]
+name = "fpga-build-tools"
+version = "0.1.1"
+source = { git = "https://github.com/AErbsloeh/fpga_build_tools?rev=v0.1.1#3c7432f7667a7ad9f30c00cfdb27fd31bdaba7c9" }
 
 [[package]]
 name = "h5py"

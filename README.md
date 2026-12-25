@@ -5,12 +5,13 @@ This is also part of the elastic AI ecosystem for deploying deep learning techni
 ## Using the package release in other Repos
 Just adding this repo in the pyproject.toml file as dependencies by listing the git path. A detailed example is given in this [Python file](example/data_analysis.py).
 
-The base package covers the FPGA testing and the data processing. Two extras add the rest:
+The base package covers the FPGA testing and the data processing. Three extras add the rest:
 
 | Extra         | Needed for                                                              |
 |---------------|-------------------------------------------------------------------------|
 | `instruments` | the drivers of the lab devices (`pyvisa`, `pyvisa-py`, `rsinstrument`)  |
 | `simulation`  | the cocotb simulation (`elasticai.fpga_testing.simulation`, `cocotb`)   |
+| `hardware`    | building the bitstream in the hardware tests (`fpga-build-tools`)       |
 
 ```toml
 dependencies = ["elasticai-hw-measurements[instruments,simulation]"]

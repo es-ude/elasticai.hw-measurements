@@ -27,6 +27,9 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
+hardware = [
+  "fpga-build-tools @ git+https://github.com/AErbsloeh/fpga_build_tools@v0.1.1",
+]
 instruments = [
   "pyvisa>=1.14.1",
   "pyvisa-py>=0.7.2",
@@ -38,7 +41,7 @@ simulation = [
 
 [dependency-groups]
 dev = [
-  "elasticai-hw-measurements[instruments,simulation]",
+  "elasticai-hw-measurements[instruments,simulation,hardware]",
   "hatch-vcs>=0.4.0",
   "hatchling>=1.27.0",
 ]
@@ -93,6 +96,9 @@ exclude_lines = [
 
 [tool.hatch.version]
 source = "vcs"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.sdist]
 include = ["elasticai"]

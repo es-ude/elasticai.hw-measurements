@@ -1,0 +1,482 @@
+import re
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from elasticai.fpga_testing import get_path_to_project
+from elasticai.fpga_testing.copy_design import TargetsDevice, TargetsSkeleton
+from elasticai.fpga_testing.definitions import ConfigurationDUT
+from elasticai.fpga_testing.on_device.bitstream import build_bitstream
+from elasticai.fpga_testing.on_device.board import Env6MiniBoard
+from elasticai.fpga_testing.on_device.hardware_pytest import HardwareTestFixture
+
+
+@pytest.fixture
+def folder(request: pytest.FixtureRequest) -> Path:
+    name = re.sub(r"\W+", "_", request.node.name)
+    path = get_path_to_project(f"temp_test/hardware/{name}")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+class FakeBoard(Env6MiniBoard):
+    """Board without hardware, which reports the ID of the design of the fixture (or a fixed one)"""
+
+    def __init__(self, fixture_id=None) -> None:
+        super().__init__()
+        self.calls: list[str] = []
+        self.fixture_id = fixture_id
+
+    def flash(self, bitstream: Path) -> None:
+        self.calls.append("flash")
+
+    @contextmanager
+    def connect(self):
+        self.calls.append("connect")
+        header = ConfigurationDUT(0, 0, 0, 1, 0, 0, dut_id=self.fixture_id())
+        yield SimpleNamespace(get_dut_config=lambda slot: header)
+        self.calls.append("close")
+
+
+class FakeBuilder:
+    def __init__(self) -> None:
+        self.num_builds = 0
+
+    def __call__(self, design_dir: Path, build_dir: Path, **kwargs) -> Path:
+        self.num_builds += 1
+        build_dir.mkdir(parents=True, exist_ok=True)
+        (build_dir / "TOP_MODULE.bin").write_bytes(b"bits")
+        return build_dir / "TOP_MODULE.bin"
+
+
+def test_design_contains_its_id(folder: Path) -> None:
+    fixture = HardwareTestFixture(folder)
+    design = fixture.create_design()
+    assert (design / "io.pcf").is_file()
+    assert f"id_array[0] = 64'h{fixture.design_id:016X};" in (design / "test_dut.v").read_text()
+
+
+@pytest.mark.parametrize(
+    "name, constraints, middleware",
+    [
+        (TargetsDevice.ENV6_MINI, "io.pcf", "spi_slave_wclk.v"),
+        (TargetsDevice.ENV5, "io.xdc", "spi_slave_wclk.v"),
+        (TargetsDevice.ARTY7, "io.xdc", "uart_com.v"),
+    ],
+)
+def test_design_of_template(folder: Path, name: TargetsDevice, constraints: str, middleware: str) -> None:
+    design = HardwareTestFixture(folder).set_design(name).create_design()
+    for file in (constraints, middleware, "top_module.v", "test_dut.v", "00_echo/skeleton_echo.v"):
+        assert (design / file).is_file()
+
+
+def test_own_design_folder_is_copied(folder: Path) -> None:
+    own = HardwareTestFixture(folder / "own").set_design("env5").create_design()
+    (own / "extra.v").write_text("module EXTRA(); endmodule\n")
+    text = (own / "test_dut.v").read_text()
+    fixture = HardwareTestFixture(folder / "test").set_design(own)
+    design = fixture.create_design()
+    assert (design / "extra.v").is_file() and (design / "io.xdc").is_file()
+    assert f"{fixture.design_id:016X}" in (design / "test_dut.v").read_text()
+    assert (own / "test_dut.v").read_text() == text  # the original stays as it is
+
+
+def test_set_board_with_design(folder: Path) -> None:
+    board = FakeBoard()
+    fixture = HardwareTestFixture(folder).set_board(board, TargetsDevice.ENV5)
+    assert fixture.board is board
+    assert (fixture.create_design() / "io.xdc").is_file()
+    # Without design it stays as it is
+    assert (fixture.set_board(FakeBoard()).create_design() / "io.xdc").is_file()
+
+
+def test_unknown_design(folder: Path) -> None:
+    fixture = HardwareTestFixture(folder)
+    with pytest.raises(ValueError, match="TargetsDevice"):
+        fixture.set_design("env7")
+    with pytest.raises(ValueError, match="no test_dut.v"):
+        fixture.set_design(folder)
+
+
+def test_design_id_depends_only_on_the_design(folder: Path) -> None:
+    first = HardwareTestFixture(folder / "a")
+    second = HardwareTestFixture(folder / "b")
+    changed = HardwareTestFixture(folder / "c").set_parameter("TEST_ENV_ADR_WIDTH", 7)
+    for fixture in (first, second, changed):
+        fixture.create_design()
+    assert first.design_id == second.design_id
+    assert first.design_id != changed.design_id
+    assert "TEST_ENV_ADR_WIDTH = 7," in (changed.design_dir / "top_module.v").read_text()
+
+
+def test_design_id_before_creation(folder: Path) -> None:
+    with pytest.raises(ValueError):
+        _ = HardwareTestFixture(folder).design_id
+
+
+def test_unknown_parameter(folder: Path) -> None:
+    with pytest.raises(ValueError):
+        HardwareTestFixture(folder).set_parameter("NOT_THERE", 1).create_design()
+
+
+def test_own_test_dut_and_sources(folder: Path) -> None:
+    template = HardwareTestFixture(folder / "template").create_design()
+    test_dut = template / "test_dut.v"
+    test_dut.write_text("// own\n" + test_dut.read_text().replace("DUT_01", "MY_DUT"))
+    source = folder / "my_module.v"
+    source.write_text("module MY_MODULE(); endmodule\n")
+
+    fixture = HardwareTestFixture(folder / "own").set_design(template).add_srcs(source)
+    design = fixture.create_design()
+    assert "MY_DUT" in (design / "test_dut.v").read_text()
+    assert (design / "dut" / "my_module.v").is_file()
+
+
+def test_bitstream_is_built_once_per_design(folder: Path) -> None:
+    builder, cache = FakeBuilder(), dict()
+    for name in ("a", "b"):
+        HardwareTestFixture(folder / name, builder=builder, cache=cache).build()
+    assert builder.num_builds == 1
+    HardwareTestFixture(folder / "c", builder=builder, cache=cache).set_parameter(
+        "TEST_ENV_ADR_WIDTH", 7
+    ).build()
+    assert builder.num_builds == 2
+
+
+def test_run_gives_device_and_data_to_the_bench(folder: Path) -> None:
+    fixture = HardwareTestFixture(folder, data={"a": 1}, builder=FakeBuilder())
+    board = FakeBoard(lambda: fixture.design_id)
+    fixture.set_board(board).write({"b": 2}).build()
+    result = fixture.run(lambda device, a, b: a + b)
+    assert result == 3
+    assert board.calls == ["flash", "connect", "close"]
+
+
+def test_run_does_not_build(folder: Path) -> None:
+    builder = FakeBuilder()
+    fixture = HardwareTestFixture(folder, board=FakeBoard(), builder=builder)
+    with pytest.raises(ValueError, match="call build"):
+        fixture.run(lambda device: None)
+    assert builder.num_builds == 0
+    assert fixture.board.calls == []
+
+
+def test_change_after_build_needs_a_new_build(folder: Path) -> None:
+    fixture = HardwareTestFixture(folder, board=FakeBoard(), builder=FakeBuilder())
+    fixture.build()
+    fixture.set_parameter("TEST_ENV_ADR_WIDTH", 7)
+    with pytest.raises(ValueError, match="call build"):
+        fixture.run(lambda device: None)
+
+
+def test_run_rejects_another_design(folder: Path) -> None:
+    fixture = HardwareTestFixture(folder, board=FakeBoard(lambda: 0xDEADBEEF), builder=FakeBuilder())
+    fixture.build()
+    with pytest.raises(RuntimeError, match="another design"):
+        fixture.run(lambda device: pytest.fail("The bench must not run"))
+
+
+@pytest.mark.parametrize("value", [5])
+def test_fixture_takes_the_parameters(hardware_test_fixture, value: int) -> None:
+    assert hardware_test_fixture._data == {"value": value}
+    assert hardware_test_fixture.artifact_dir.name == "test_fixture_takes_the_parameters_5"
+    assert hardware_test_fixture.artifact_dir.parent.name == "hardware_pytest_test"
+
+
+def make_flash_class(checks: list[bool], calls: list[str]):
+    class FakeFlash:
+        def __init__(self, vendor: str, host: str) -> None:
+            assert vendor == "lattice"
+
+        def do_reset(self):
+            calls.append("reset")
+
+        def check_bitstream_from_flash(self, path, start_page):
+            calls.append("check")
+            return checks.pop(0)
+
+        def write_bitstream_into_flash(self, path2bitstream, start_page, do_check):
+            calls.append("write")
+
+        def fpga_set_program_state(self, state):
+            calls.append(f"program {state}")
+
+        def close(self):
+            calls.append("close")
+
+    return FakeFlash
+
+
+@pytest.mark.parametrize(
+    "checks, expected",
+    [
+        ([True], ["reset", "check", "program False", "close"]),
+        ([False, True], ["reset", "check", "write", "check", "close"]),
+    ],
+)
+def test_env6mini_flash(checks: list[bool], expected: list[str]) -> None:
+    calls: list[str] = []
+    Env6MiniBoard(flash_class=make_flash_class(checks, calls)).flash(Path("design.bin"))
+    assert calls == expected
+
+
+def test_env6mini_flash_fails(folder: Path) -> None:
+    calls: list[str] = []
+    with pytest.raises(RuntimeError):
+        Env6MiniBoard(flash_class=make_flash_class([False, False], calls)).flash(Path("design.bin"))
+    assert calls[-1] == "close"
+
+
+def test_env6mini_connect(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("elasticai.fpga_testing.interface_handler.sleep", lambda _: None)
+    calls: list[str] = []
+
+    class FakeDevice:
+        is_active = False
+
+        def __init__(self, host: str) -> None:
+            calls.append(host)
+
+        def __getattr__(self, name: str):
+            return lambda *args: calls.append(name)
+
+    with Env6MiniBoard(host="port", device_class=FakeDevice).connect() as device:
+        assert device._protocol.num_bytes == 3
+    assert calls == [
+        "port",
+        "fpga_set_power_state",
+        "fpga_do_program_reset",
+        "fpga_do_logic_reset",
+        "open",
+        "close",
+    ]
+
+
+def fake_jobs(monkeypatch: pytest.MonkeyPatch, status: str, start_code: int = 0) -> list[str]:
+    calls: list[str] = []
+
+    class FakeJobs:
+        def __init__(self, jobs_dir: Path) -> None:
+            pass
+
+        def start(self, restart: bool):
+            return SimpleNamespace(wait=lambda: start_code)
+
+        def submit(self, name, source, top, **kwargs):
+            calls.append(f"submit {top} {kwargs['device']}")
+
+        def job_status(self, name):
+            return status
+
+        def fetch(self, name, destination):
+            calls.append("fetch")
+
+        def stop(self):
+            calls.append("stop")
+
+    monkeypatch.setitem(sys.modules, "fpga_build_tools", SimpleNamespace(OssJobs=FakeJobs))
+    return calls
+
+
+def test_build_bitstream(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = fake_jobs(monkeypatch, "done")
+    bitstream = build_bitstream(folder, folder / "build", "UP5K", "sg48", 25.0)
+    assert bitstream == folder / "build" / "TOP_MODULE.bin"
+    assert calls == ["submit TOP_MODULE UP5K", "fetch", "stop"]
+
+
+def test_build_bitstream_fails(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = fake_jobs(monkeypatch, "failed with exit code 2")
+    with pytest.raises(RuntimeError, match="failed with exit code 2"):
+        build_bitstream(folder, folder / "build", "UP5K", "sg48", 25.0)
+    assert calls[-1] == "stop"
+
+
+def test_build_bitstream_without_tools(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_jobs(monkeypatch, "done", start_code=1)
+    with pytest.raises(RuntimeError, match="devenv shell"):
+        build_bitstream(folder, folder / "build", "UP5K", "sg48", 25.0)
+
+
+def fake_vivado(monkeypatch: pytest.MonkeyPatch, status: str) -> list[str]:
+    calls: list[str] = []
+
+    class FakeJobs:
+        def start(self):
+            return SimpleNamespace(wait=lambda: 0)
+
+        def submit(self, name, source, top, **kwargs):
+            calls.append(f"submit {top} {kwargs['part']} {kwargs['mode']} {kwargs['period']}")
+
+        def job_status(self, name):
+            return status
+
+        def fetch(self, name, destination):
+            calls.append("fetch")
+
+        def clear(self, name):
+            assert name.startswith("hw_")
+            calls.append("clear")
+
+    monkeypatch.setitem(sys.modules, "fpga_build_tools", SimpleNamespace(VivadoJobs=FakeJobs))
+    return calls
+
+
+def test_build_bitstream_with_vivado(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = fake_vivado(monkeypatch, "done")
+    part = "xc7s15ftgb196-2"
+    bitstream = build_bitstream(folder, folder / "build", "AMD", part, 100.0, jobs="vivado")
+    assert bitstream == folder / "build" / "TOP_MODULE.bit"
+    # no stop(): the queue of Vivado is shared with other projects
+    assert calls == [f"submit TOP_MODULE {part} full 10.0", "fetch", "clear"]
+
+
+def test_failed_vivado_job_is_kept(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = fake_vivado(monkeypatch, "failed with exit code 1")
+    with pytest.raises(RuntimeError, match="failed with exit code 1"):
+        build_bitstream(folder, folder / "build", "AMD", "xc7s15ftgb196-2", 100.0, jobs="vivado")
+    assert calls[-1] == "fetch"
+
+
+@pytest.mark.parametrize(
+    "device, jobs, message", [("UP5K", "vivado", "only for AMD"), ("UP5K", "quartus", "Unknown")]
+)
+def test_build_bitstream_rejects_jobs(folder: Path, device: str, jobs: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        build_bitstream(folder, folder / "build", device, "sg48", 25.0, jobs=jobs)
+
+
+def test_jobs_are_given_to_the_builder(folder: Path) -> None:
+    used: list[str] = []
+    builder, cache = FakeBuilder(), dict()
+
+    def record(*args, **kwargs) -> Path:
+        used.append(kwargs["jobs"])
+        return builder(*args, **kwargs)
+
+    HardwareTestFixture(folder / "a", builder=record, cache=cache).build()
+    HardwareTestFixture(folder / "b", builder=record, cache=cache).set_jobs("vivado").build()
+    assert used == ["oss", "vivado"]
+
+
+def test_fixture_takes_the_jobs_of_the_command_line(
+    hardware_test_fixture, request: pytest.FixtureRequest
+) -> None:
+    assert hardware_test_fixture.jobs == request.config.getoption("--hw-jobs")
+
+
+def test_unknown_jobs(folder: Path) -> None:
+    with pytest.raises(ValueError, match="Unknown job manager"):
+        HardwareTestFixture(folder, jobs="quartus")
+
+
+SKELETON = """
+module SKELETON_INVERT#(
+    parameter integer BITWIDTH_SYS = 16,
+    parameter integer OFFSET = 0
+)(
+    input wire CLK_SYS,   // comment, with (brackets)
+    input wire RSTN,
+    input wire EN,
+    input wire TRGG_START_CALC,
+    input wire [BITWIDTH_SYS-1:0] DATA_IN,
+    output wire [BITWIDTH_SYS-1:0] DATA_OUT,
+    output wire [37:0] DATA_HEAD,
+    output wire [63:0] DATA_ID,
+    output wire BUSY,
+    output wire MOD_RDY,
+    output wire DOWNSTREAM_READY
+);
+    assign DATA_HEAD = {4'd4, 12'd1, 12'd1, BITWIDTH_SYS[4:0], BITWIDTH_SYS[4:0]};
+    localparam [63:0] SKELETON_ID = 64'h0000_0000_0000_0000;
+    assign DATA_ID = SKELETON_ID;
+    assign DATA_OUT = ~DATA_IN + OFFSET;
+    assign BUSY = 1'd0;
+    assign DOWNSTREAM_READY = EN;
+    assign MOD_RDY = 1'd1;
+endmodule
+"""
+
+
+def write_skeleton(folder: Path, text: str = SKELETON) -> Path:
+    file = folder / "skeleton_invert.v"
+    file.write_text(text)
+    return file
+
+
+def test_add_skeleton(folder: Path) -> None:
+    skeleton = write_skeleton(folder)
+    fixture = HardwareTestFixture(folder / "design")
+    design = fixture.add_skeleton(skeleton).add_skeleton(skeleton, {"OFFSET": 1}).create_design()
+    test_dut = (design / "test_dut.v").read_text()
+
+    template = get_path_to_project("elasticai/fpga_testing/template/env6_mini")
+    assert "localparam integer NUM_DUT = 3;" in test_dut
+    # NUM_DUT is only known in test_dut.v
+    for file in ("top_module.v", "io.pcf"):
+        assert (design / file).read_text() == (template / file).read_text()
+        assert "NUM_DUT" not in (design / file).read_text()
+    for slot in (2, 3):
+        assert f") DUT_{slot:02d} (" in test_dut
+        assert f".EN(SEL == 'd{slot})" in test_dut
+        assert f".DATA_OUT(dout[{slot}])" in test_dut
+    assert ".BITWIDTH_SYS(BITWIDTH_DATA)" in test_dut
+    assert ".OFFSET(1)" in test_dut
+    assert test_dut.rstrip().endswith("endmodule")
+    # The skeleton got an ID
+    assert "SKELETON_ID = 64'h0000_0000_0000_0000" not in (design / "dut" / skeleton.name).read_text()
+
+
+def test_add_skeleton_of_the_template_is_not_duplicated(folder: Path) -> None:
+    echo = get_path_to_project("elasticai/fpga_testing/template/common/00_echo/skeleton_echo.v")
+    design = HardwareTestFixture(folder).add_skeleton(echo).create_design()
+    assert len(list(design.rglob("skeleton_echo.v"))) == 1
+
+
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        ("input wire EN,", "input wire EN, input wire OTHER,", "does not provide"),
+        ("output wire [63:0] DATA_ID,", "", "no ports"),
+        ("module", "modul", "No module"),
+    ],
+)
+def test_add_unsuitable_skeleton(folder: Path, old: str, new: str, message: str) -> None:
+    skeleton = write_skeleton(folder, SKELETON.replace(old, new, 1))
+    with pytest.raises(ValueError, match=message):
+        HardwareTestFixture(folder / "design").add_skeleton(skeleton).create_design()
+
+
+def test_add_skeleton_with_unknown_parameter(folder: Path) -> None:
+    fixture = HardwareTestFixture(folder / "design").add_skeleton(write_skeleton(folder), {"NOPE": 1})
+    with pytest.raises(ValueError, match="no parameters"):
+        fixture.create_design()
+
+
+@pytest.mark.parametrize("kind", list(TargetsSkeleton))
+def test_add_skeleton_by_type(folder: Path, kind: TargetsSkeleton) -> None:
+    design = HardwareTestFixture(folder).add_skeleton(kind).create_design()
+    assert (design / "dut" / f"skeleton_{kind.value}.v").is_file()
+    assert ") DUT_02 (" in (design / "test_dut.v").read_text()
+
+
+def test_add_skeleton_by_name_of_the_type(folder: Path) -> None:
+    design = HardwareTestFixture(folder).add_skeleton("mult").create_design()
+    assert "SKELETON_MULT#(" in (design / "test_dut.v").read_text()
+
+
+def test_add_skeleton_of_unknown_type(folder: Path) -> None:
+    with pytest.raises(ValueError, match="wrong"):
+        HardwareTestFixture(folder).add_skeleton("wrong")
+
+
+def test_add_skeleton_to_an_old_test_dut(folder: Path) -> None:
+    old = HardwareTestFixture(folder / "template").create_design()
+    test_dut = old / "test_dut.v"
+    test_dut.write_text(test_dut.read_text().replace("start_dut", "START_FLAG"))
+    fixture = HardwareTestFixture(folder / "design").set_design(old).add_skeleton(write_skeleton(folder))
+    with pytest.raises(ValueError, match="start_dut"):
+        fixture.create_design()

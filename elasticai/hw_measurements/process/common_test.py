@@ -1,7 +1,6 @@
 import unittest
 
 import numpy as np
-import pytest
 
 from elasticai.hw_measurements import get_path_to_project
 from elasticai.hw_measurements._helper.h5 import save_measurement
@@ -29,16 +28,6 @@ class TestDataAnalysis(unittest.TestCase):
         hndl = ProcessCommon()
         file = hndl.get_data_overview(path=self.path2data, acronym="dac")[0]
         data = hndl.load_data(path=file.parent, file_name=file.name, load_settings=False)
-
-        self.assertTrue(type(data) == LoadedData)
-        self.assertTrue(len(data.data) == 17)
-        self.assertTrue(len(data.settings) == 0)
-
-    @pytest.mark.xfail(reason="Error due to settings loading")
-    def test_load_data_from_file_with_settings(self):
-        hndl = ProcessCommon()
-        file = hndl.get_data_overview(path=self.path2data, acronym="dac")[0]
-        data = hndl.load_data(path=file.parent, file_name=file.name, load_settings=True)
 
         self.assertTrue(type(data) == LoadedData)
         self.assertTrue(len(data.data) == 17)

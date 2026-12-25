@@ -41,6 +41,7 @@ class _HandlerUSB(InterfaceHandler):
         self._serial.close()
 
     def transfer(self, data: bytes) -> bytes:
+        self._serial.reset_input_buffer()  # Without leftovers of a disturbed transmission
         self._serial.write(data)
         return self._serial.read(len(data))
 

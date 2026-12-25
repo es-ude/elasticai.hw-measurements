@@ -12,6 +12,8 @@
 //
 // State: 	        Tested!
 // Improvements:    - If read then catch data from middleware
+// Comments:        A transmission with less than BITWIDTH bits (e.g. a glitch on CSN) is discarded. If there are
+//                  more bits, the last BITWIDTH bits are used
 // Parameters:      BITWIDTH    --> Bitwidth of SPI packet
 //                  CPOL        --> Polarity of the SPI SCLK
 //                  CPHA        --> Polarity for sensing and writing MISO/MOSI
@@ -40,10 +42,13 @@ module SPI_SLAVE_WCLK#(
 localparam integer STATE_IDLE = 0, STATE_SAMPLE = 1, STATE_WRITE = 2, STATE_DONE = 3;
 reg [1:0] state;
 reg [BITWIDTH-1:0] buffer;
+reg [$clog2(BITWIDTH+1)-1:0] cnt_bits;
+wire frame_complete;
 reg csn_dly, sclk_buf, mosi_buf, sclk_dly, miso_bit;
 wire sclk_falling, sclk_rising, sclk_set, sclk_smp;
 
 assign MISO = (CSN) ? 1'dZ : miso_bit;
+assign frame_complete = (cnt_bits == BITWIDTH);
 
 // --- Edge detection for different SPI modes
 assign sclk_falling = sclk_dly && !sclk_buf;
@@ -62,6 +67,7 @@ always@(posedge CLK_SYS) begin
 		DRDY <= 1'd0;
 		csn_dly <= 1'd0;
 		buffer <= {(BITWIDTH){1'b0}};
+		cnt_bits <= 'd0;
 	end else begin
 	    mosi_buf <= MOSI;
 	    sclk_buf <= SCLK;
@@ -73,6 +79,7 @@ always@(posedge CLK_SYS) begin
 			if(~csn_dly) begin
 				state <= STATE_SAMPLE;
 				buffer <= DFROM_MIDDLEWARE;
+				cnt_bits <= 'd0;
 				miso_bit <= (MSB) ? DFROM_MIDDLEWARE[BITWIDTH-'d1] : DFROM_MIDDLEWARE[0];
 				DRDY <= 1'd0;
 			end else begin
@@ -95,14 +102,15 @@ always@(posedge CLK_SYS) begin
 				state <= STATE_DONE;
 			end else if(sclk_smp) begin
 				buffer <= (MSB) ? {buffer[BITWIDTH-'d2:0], mosi_buf} : {mosi_buf, buffer[BITWIDTH-'d1:'d1]};
+				cnt_bits <= (frame_complete) ? cnt_bits : cnt_bits + 'd1;
 				state <= STATE_WRITE;
 			end else begin
 				state <= STATE_SAMPLE;
 			end
 		end
 		STATE_DONE: begin
-			DRDY <= 1'b1;
-			DFOR_MIDDLEWARE <= buffer;
+			DRDY <= frame_complete;
+			DFOR_MIDDLEWARE <= (frame_complete) ? buffer : DFOR_MIDDLEWARE;
 			state <= STATE_IDLE;
 		end
 		endcase

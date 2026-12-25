@@ -56,8 +56,8 @@ set_io RSTN             10
 # --- General Purpose I/O
 set_io LED              48
 set_io TRGG_EXT         45
-set_io DOWNSTREAM_READY 12  # FPGA_GPIO0
-set_io UPSTREAM_READY   11  # FPGA_GPIO1
+# set_io xxx            12  # FPGA_GPIO0
+# set_io xxx            11  # FPGA_GPIO1
 # set_io xxx            21  # FPGA_GPIO2
 # set_io xxx            19  # FPGA_GPIO3
 # set_io xxx            18  # FPGA_GPIO4

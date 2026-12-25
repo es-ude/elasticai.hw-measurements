@@ -3,6 +3,7 @@
 // Engineer:        AE
 //
 // Create Date:     19.04.2023 18:25:50
+// Last Change on:  25.12.2026
 // Copied on: 	    §{date_copy_created}
 // Module Name:     UART FIFO Module for building complete communication protocols
 // Target Devices:  FPGA
@@ -14,12 +15,14 @@
 // Comments:        Little-endian transmission, but big-endian processing
 // Parameters:      FIFO_SIZE  --> Number of bytes for saving FIFO
 //                  BITWIDTH    --> BITWIDTH FOR DATA TRANSMISSION
+//                  TIMEOUT_CYCLES --> Clock cycles without a byte, after which an incomplete frame is discarded
 //////////////////////////////////////////////////////////////////////////////////
 
 
 module UART_FIFO#(
     parameter integer FIFO_SIZE = 'd4,
-    parameter integer BITWIDTH = 'd8
+    parameter integer BITWIDTH = 'd8,
+    parameter integer TIMEOUT_CYCLES = 'd221184
 )(
     input wire CLK_SYS,
     input wire RSTN,
@@ -42,15 +45,19 @@ reg int_trigger;
 reg [$clog2(FIFO_SIZE+'d1)-'d1:0] cnt_uart;
 reg [2:0] shift_uart;
 reg [1:0] shift_start;
-wire do_flag_pos, do_flag_neg;
+reg [$clog2(TIMEOUT_CYCLES)-1:0] cnt_pause;
+reg frame_discarded;
+wire do_flag_pos, do_flag_neg, do_start, do_timeout;
 
-assign FIFO_RDY = (state == STATE_IDLE);
+// No rising edge after a discarded frame, so the middleware does not process it
+assign FIFO_RDY = (state == STATE_IDLE) && !frame_discarded;
 assign UART_START_FLAG = int_trigger && ((state == STATE_START) || (do_flag_pos && (cnt_uart < FIFO_SIZE-'d1)));
-assign UART_DOUT = FIFO_OUT[(FIFO_SIZE-'d1)*BITWIDTH+:'d8];
+assign UART_DOUT = FIFO_OUT[(FIFO_SIZE-'d1)*BITWIDTH+:BITWIDTH];
 
 assign do_flag_pos = (&shift_uart[1:0] && !shift_uart[2]);
 assign do_flag_neg = (~&shift_uart[1:0] && shift_uart[1]);
 assign do_start = (shift_start[0] && !shift_start[1]);
+assign do_timeout = (cnt_pause == TIMEOUT_CYCLES-'d1);
 
 // FIFO-Controller
 always@(posedge CLK_SYS) begin
@@ -61,9 +68,12 @@ always@(posedge CLK_SYS) begin
         cnt_uart <= 'd0;
         FIFO_OUT <= 'd0;
         int_trigger <= 1'd0;
+        cnt_pause <= 'd0;
+        frame_discarded <= 1'd0;
     end else begin
         shift_uart <= {shift_uart[1:0], UART_RDY_FLAG};
         shift_start <= {shift_start[0], START_FLAG};
+        cnt_pause <= (state == STATE_FIFO && UART_RDY_FLAG && !do_timeout) ? cnt_pause + 'd1 : 'd0;
         case(state)
             STATE_IDLE: begin
                 state <= (do_flag_neg ^ do_start) ? STATE_START : STATE_IDLE;
@@ -72,12 +82,17 @@ always@(posedge CLK_SYS) begin
             STATE_START: begin
                 state <= STATE_FIFO;
                 FIFO_OUT <= FIFO_IN;
+                frame_discarded <= 1'd0;
             end
             STATE_FIFO: begin
                 if(cnt_uart == FIFO_SIZE) begin
                     state <= STATE_STOP;
                     cnt_uart <= 'd0;
                     FIFO_OUT <= FIFO_OUT;
+                end else if(do_timeout) begin
+                    state <= STATE_IDLE;
+                    cnt_uart <= 'd0;
+                    frame_discarded <= 1'd1;
                 end else begin
                     state <= STATE_FIFO;
                     cnt_uart <= cnt_uart + ((do_flag_pos) ? 'd1 : 'd0);

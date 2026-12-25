@@ -3,14 +3,16 @@
 // Engineer:        AE
 //
 // Create Date:     19.04.2023 21:15:14
-// Last Change on:  22.12.2026
+// Last Change on:  25.12.2026
 // Copied on: 	    §{date_copy_created}
 // Module Name:     TOP-MODULE for Art7-FPGA
 //////////////////////////////////////////////////////////////////////////////////
 
 // UART_CNT_BAUDRATE = 216 --> UART_BAUD = 115.200
+// UART_TIMEOUT_BITS: Pause (in bits of the UART) after which an incomplete frame is discarded (256 --> 2.2 ms)
 module TOP_MODULE#(
     parameter integer UART_CNT_BAUDRATE = 216,
+    parameter integer UART_TIMEOUT_BITS = 256,
     parameter integer TEST_ENV_CMDS_BITWIDTH = 2,
     parameter integer TEST_ENV_ADR_WIDTH = 6,
     parameter integer TEST_ENV_DATA_BITWIDTH = 16
@@ -20,15 +22,15 @@ module TOP_MODULE#(
     input wire          RSTN,
     // --- General purpose I/O
     output wire [3:0]   LED,
-    input wire          UPSTREAM_READY,     // Switch SW0
     // --- UART Communication
     output wire         UART_TX,
     input wire          UART_RX
 );
     localparam UART_BITWIDTH = 8;
+    localparam integer UART_NSAMP = 4;
+    localparam integer FRAME_BITWIDTH = TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH;
     // Complete bytes are transferred, the unused bits in front of CMD are zero
-    localparam integer UART_FIFO_BYTE_SIZE = (TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / UART_BITWIDTH;
-    localparam integer NUM_DUT = 1;
+    localparam integer UART_FIFO_BYTE_SIZE = (FRAME_BITWIDTH + 7) / UART_BITWIDTH;
     
     //Signals for UART module
     wire uart_mod_rdy, uart_mod_start;
@@ -36,30 +38,23 @@ module TOP_MODULE#(
     
     wire uart_fifo_rdy;
     wire [UART_BITWIDTH*UART_FIFO_BYTE_SIZE-1:0] data_fifo_to_mid, data_mid_to_fifo;
+    wire [FRAME_BITWIDTH-1:0] answer_mid;
+    assign data_mid_to_fifo = answer_mid;
     
-    wire dut_start_flag, dut_rdy, dut_rnw;  
-    wire [$clog2(NUM_DUT):0] dut_sel;
+    wire dut_start_flag, dut_stop_flag, dut_rdy, dut_rnw;  
+    wire [5:0] dut_sel;
     wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
     wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
-    wire [127:0] dut_header;
+    wire [159:0] dut_header;
     
-    // --- Handshake, shown on the LEDs (no MCU on this board)
-    // LED[3]: DOWNSTREAM_READY, the DUT is done
-    // LED[2]: UPSTREAM_READY, the receiver can take data. Without a MCU it is set with the switch SW0
-    reg [1:0] shift_upstream;
-    wire upstream_rdy;
-    always@(posedge CLK_SYS) begin
-        shift_upstream <= {shift_upstream[0], UPSTREAM_READY};
-    end
-    assign upstream_rdy = shift_upstream[1];
+    // LED[1]: start of the DUT, LED[2]: not used, LED[3]: the DUT has a valid result
 
     //Interface for Debugging modules
-    assign LED[3:1] = {dut_rdy, upstream_rdy, dut_start_flag};
+    assign LED[3:1] = {dut_rdy, 1'd0, dut_start_flag};
     
     //##########################################################
     //UNTER-MODULE: DEVICE UNDER TEST    
     TEST_ENVIRONMENT#(
-        .NUM_DUT(NUM_DUT),
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH), 
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH),
         .UINT_DATATYPE(1'd1)
@@ -67,14 +62,14 @@ module TOP_MODULE#(
         .CLK(CLK_SYS),
         .RSTN(RSTN),
         .START_FLAG(dut_start_flag),
-        .UPSTREAM_READY(upstream_rdy),
+        .STOP_FLAG(dut_stop_flag),
         .SEL(dut_sel),
         .ADR(dut_adr),
         .RnW(dut_rnw),
         .DATA_IN(dut_din),
         .DATA_OUT(dut_dout),
         .HEAD_INFO(dut_header),
-        .RDY_FLAG(dut_rdy)    
+        .RDY_FLAG(dut_rdy)
     );
        
     //##########################################################    
@@ -82,7 +77,7 @@ module TOP_MODULE#(
     UART_COM#(
         .BITRATE(UART_CNT_BAUDRATE),
         .BITWIDTH(UART_BITWIDTH),
-        .NSAMP(4)
+        .NSAMP(UART_NSAMP)
     ) UART_MOD (
         .CLK_SYS(CLK_SYS),
         .RSTN(RSTN),
@@ -95,7 +90,8 @@ module TOP_MODULE#(
     );
     UART_FIFO#(
         .FIFO_SIZE(UART_FIFO_BYTE_SIZE),
-        .BITWIDTH(UART_BITWIDTH)
+        .BITWIDTH(UART_BITWIDTH),
+        .TIMEOUT_CYCLES(UART_TIMEOUT_BITS * UART_NSAMP * UART_CNT_BAUDRATE)
     ) UART_FIFO(
         .CLK_SYS(CLK_SYS),
         .RSTN(RSTN),
@@ -109,20 +105,18 @@ module TOP_MODULE#(
         .FIFO_RDY(uart_fifo_rdy)  
     );
     UART_MIDDLEWARE#(
-        .FIFO_SIZE(UART_FIFO_BYTE_SIZE),
-        .BITWIDTH(UART_BITWIDTH),
         .BITWIDTH_CMDS(TEST_ENV_CMDS_BITWIDTH),
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH),
-        .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH),
-        .NUM_DUT(NUM_DUT)
+        .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(
         .CLK_SYS(CLK_SYS),
         .RSTN(RSTN),
         .FIFO_RDY(uart_fifo_rdy),
-        .FIFO_DIN(data_fifo_to_mid),
-        .FIFO_DOUT(data_mid_to_fifo),
+        .FIFO_DIN(data_fifo_to_mid[FRAME_BITWIDTH-1:0]),
+        .FIFO_DOUT(answer_mid),
         .LED_CONTROL(LED[0]),
         .DUT_DO_TEST(dut_start_flag),
+        .DUT_DO_STOP(dut_stop_flag),
         .DUT_SEL(dut_sel),
         .DUT_DIN(dut_din),
         .DUT_DOUT(dut_dout),

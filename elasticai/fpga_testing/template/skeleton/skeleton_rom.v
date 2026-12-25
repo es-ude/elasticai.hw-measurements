@@ -3,7 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     15.01.2025 15:54:21
-// Last Change on:  22.12.2026
+// Last Change on:  25.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     SKELETON_ROM
 // Target Devices:  FPGA
@@ -25,11 +25,12 @@ module SKELETON_ROM#(
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
-    input wire UPSTREAM_READY,
     input wire [BITWIDTH_SYS-1:0] DATA_IN,
     output wire [BITWIDTH_SYS-1:0] DATA_OUT,
     output wire [37:0] DATA_HEAD,
     output wire [63:0] DATA_ID,
+    output wire BUSY,
+    output wire MOD_RDY,
     output wire DOWNSTREAM_READY
 );
 
@@ -42,6 +43,19 @@ assign DATA_ID = SKELETON_ID;
 wire [BITWIDTH_IN-1:0] dout_rom;
 assign DATA_OUT = {dout_rom, {BITWIDTH_OFFSET{1'd0}}};
 
+// Each start delivers the next value of the table
+reg first_value;
+always@(posedge CLK_SYS) begin
+    if(!(RSTN && EN)) begin
+        first_value <= 1'd0;
+    end else begin
+        first_value <= first_value || TRGG_START_CALC;
+    end
+end
+assign BUSY = 1'd0;
+assign DOWNSTREAM_READY = first_value && !TRGG_START_CALC;
+assign MOD_RDY = 1'd1;
+
 wire din_rom;
 assign din_rom = |DATA_IN && EN;
 
@@ -52,7 +66,7 @@ LUT_WVF_GEN0 DUT(
     .EN(din_rom),
     .TRGG_CNT_FLAG(TRGG_START_CALC),
     .LUT_VALUE(dout_rom),
-    .LUT_END(DOWNSTREAM_READY)
+    .LUT_END()
 );
 
 endmodule

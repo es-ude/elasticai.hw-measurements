@@ -3,7 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     29.01.2025 06:24:33
-// Last Change on:  22.12.2026
+// Last Change on:  25.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     SKELETON_RAM
 // Target Devices:  FPGA
@@ -28,13 +28,14 @@ module SKELETON_RAM#(
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
-    input wire UPSTREAM_READY,
     input wire RnW,
     input wire [BITWIDTH_ADR-1:0] ADR,
     input wire [BITWIDTH_SYS-1:0] DATA_IN,
     output wire [BITWIDTH_SYS-1:0] DATA_OUT,
     output wire [37:0] DATA_HEAD,
     output wire [63:0] DATA_ID,
+    output wire BUSY,
+    output wire MOD_RDY,
     output wire DOWNSTREAM_READY
 );
 
@@ -51,7 +52,10 @@ assign en_module = EN && RSTN && !TRGG_START_CALC;
 assign we_module = !RnW;
 assign ram_din = DATA_IN[(BITWIDTH_SYS-'d1)-:BITWIDTH_IN];
 assign DATA_OUT = {ram_dout, {BITWIDTH_OFFSET{1'd0}}};
+// The memory needs no start, each value can be written and read directly
+assign BUSY = 1'd0;
 assign DOWNSTREAM_READY = 1'd1;
+assign MOD_RDY = 1'd1;
 
 // --- DUT INTEGRATION (JUST REPLACE HERE)
 BRAM_SINGLE#(

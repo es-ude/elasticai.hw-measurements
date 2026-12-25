@@ -3,7 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     20.12.2024 12:54:02
-// Last Change on:  22.12.2026
+// Last Change on:  25.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     SKELETON_ECHO
 // Target Devices:  FPGA
@@ -23,20 +23,23 @@ module SKELETON_ECHO#(
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
-    input wire UPSTREAM_READY,
     input wire [BITWIDTH_SYS-1:0] DATA_IN,
     output reg [BITWIDTH_SYS-1:0] DATA_OUT,
     output wire [37:0] DATA_HEAD,
     output wire [63:0] DATA_ID,
+    output wire BUSY,
+    output wire MOD_RDY,
     output wire DOWNSTREAM_READY
 );
 
     reg first_run_done;
     assign DATA_HEAD = {4'd1, 12'd1, 12'd1, BITWIDTH_SYS[4:0], BITWIDTH_SYS[4:0]};
-    // Fixed ID of the echo skeleton
-    localparam [63:0] SKELETON_ID = 64'h0000_0000_0123_4567;
+    // Set by update_skeleton_ids() (hash of this file and the modules it uses)
+    localparam [63:0] SKELETON_ID = 64'hFF296CC9928B93D7;
     assign DATA_ID = SKELETON_ID;
+    assign BUSY = 1'd0;
     assign DOWNSTREAM_READY = first_run_done && !TRGG_START_CALC;
+    assign MOD_RDY = 1'd1;
 
     // --- Control lines
     always@(posedge CLK_SYS) begin

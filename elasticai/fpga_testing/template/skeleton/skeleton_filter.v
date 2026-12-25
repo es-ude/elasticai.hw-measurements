@@ -3,7 +3,7 @@
 // Engineer:        AE
 // 
 // Create Date:     15.01.2025 15:54:41
-// Last Change on:  22.12.2026
+// Last Change on:  25.12.2026
 // Copied on: 	    {$date_copy_created}
 // Module Name:     15.01.2025 15:54:41
 // Target Devices:  FPGA
@@ -26,11 +26,12 @@ module SKELETON_FILT#(
     input wire RSTN,
     input wire EN,
     input wire TRGG_START_CALC,
-    input wire UPSTREAM_READY,
     input wire [BITWIDTH_SYS-1:0] DATA_IN,
     output wire [BITWIDTH_SYS-1:0] DATA_OUT,
     output wire [37:0] DATA_HEAD,
     output wire [63:0] DATA_ID,
+    output wire BUSY,
+    output wire MOD_RDY,
     output wire DOWNSTREAM_READY
 );
 
@@ -44,8 +45,29 @@ wire module_drdy, module_dvalid;
 wire [BITWIDTH_IN-1:0] data_filt_in, data_filt_out;
 assign data_filt_in = DATA_IN[BITWIDTH_OFFSET+:BITWIDTH_IN];
 
-assign DOWNSTREAM_READY = module_drdy && module_dvalid;
-assign DATA_OUT = {data_filt_out, {BITWIDTH_OFFSET{1'd0}}};
+
+// The end of a run is the valid result, so the filter has to answer every start
+reg is_busy, is_done;
+reg [BITWIDTH_IN-1:0] data_result;
+assign BUSY = is_busy;
+assign DOWNSTREAM_READY = is_done;
+assign MOD_RDY = module_drdy;
+assign DATA_OUT = {data_result, {BITWIDTH_OFFSET{1'd0}}};
+
+always@(posedge CLK_SYS) begin
+    if(!(RSTN && EN)) begin
+        is_busy <= 1'd0;
+        is_done <= 1'd0;
+        data_result <= 'd0;
+    end else if(TRGG_START_CALC) begin
+        is_busy <= 1'd1;
+        is_done <= 1'd0;
+    end else if(is_busy && module_drdy && module_dvalid) begin
+        is_busy <= 1'd0;
+        is_done <= 1'd1;
+        data_result <= data_filt_out;
+    end
+end
 
 // --- DUT (JUST REPLACE HERE)
 Filter_IIR_1#(BITWIDTH_IN) FILT_STAGE(

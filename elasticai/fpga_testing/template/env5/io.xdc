@@ -14,9 +14,9 @@ set_property -dict {PACKAGE_PIN N11 IOSTANDARD LVCMOS33} [get_ports SPI_SCLK]
 set_property -dict {PACKAGE_PIN H12 IOSTANDARD LVCMOS33} [get_ports LED]
 
 # --- GPIO (FPGA <--> MCU)
-set_property -dict {PACKAGE_PIN M13 IOSTANDARD LVCMOS33} [get_ports UPSTREAM_READY]
+#set_property -dict {PACKAGE_PIN M13 IOSTANDARD LVCMOS33} [get_ports M_GPIO[0]]
 #set_property -dict {PACKAGE_PIN P13 IOSTANDARD LVCMOS33} [get_ports M_GPIO[1]]
-set_property -dict {PACKAGE_PIN L12 IOSTANDARD LVCMOS33} [get_ports DOWNSTREAM_READY]
+#set_property -dict {PACKAGE_PIN L12 IOSTANDARD LVCMOS33} [get_ports M_GPIO[2]]
 set_property -dict {PACKAGE_PIN P10 IOSTANDARD LVCMOS33} [get_ports RSTN]
 set_property PULLUP true [get_ports RSTN]
 
@@ -39,3 +39,7 @@ set_input_delay -clock spi_clock -max 10 [get_ports {SPI_MOSI SPI_CSN}]
 set_input_delay -clock spi_clock -min 2  [get_ports {SPI_MOSI SPI_CSN}]
 set_output_delay -clock spi_clock -max 10 [get_ports SPI_MISO]
 set_output_delay -clock spi_clock -min 2  [get_ports SPI_MISO]
+
+# --- Configuration voltage (3.3 V IO)
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]

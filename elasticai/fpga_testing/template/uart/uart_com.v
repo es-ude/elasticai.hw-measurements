@@ -35,7 +35,6 @@ module UART_COM#(
     input wire RX,
     output reg TX,
     // --- Controlling the Middleware / FIFO buffer (FPGA internal)
-    input wire UART_START_FLAG,
     input wire [BITWIDTH-'d1:0] UART_DIN,
     output reg [BITWIDTH-'d1:0] UART_DOUT,
     output wire UART_RDY
@@ -110,16 +109,16 @@ module UART_COM#(
     end
 
     // ------------------------------ SENDING ------------------------------
+    // The answer is sent at the same time as the next byte of the host is received
     reg [BITWIDTH-'d1:0] buffer_tx;
     reg [$clog2(BIT_CYCLES)-'d1:0] cnt_tx;
     reg [$clog2(BITWIDTH+'d2)-'d1:0] bit_tx;    // 0 = start bit, 1 ... BITWIDTH = data, BITWIDTH + 1 = stop bit
-    reg tx_active, tx_only;
-    wire tx_free, tx_start_only;
+    reg tx_active;
+    wire tx_free;
 
     // A new byte can start in the second half of the stop bit, if the other device is a bit faster
     assign tx_free = !tx_active || (bit_tx == BITWIDTH+'d1 && cnt_tx >= BIT_HALF);
-    assign tx_start_only = UART_START_FLAG && UART_RDY;
-    assign UART_RDY = !rx_active && !tx_only;
+    assign UART_RDY = !rx_active;
 
     always@(posedge CLK_SYS) begin
         if(!RSTN) begin
@@ -128,13 +127,11 @@ module UART_COM#(
             cnt_tx <= 'd0;
             bit_tx <= 'd0;
             tx_active <= 1'd0;
-            tx_only <= 1'd0;
-        end else if((rx_start_valid || tx_start_only) && tx_free) begin
+        end else if(rx_start_valid && tx_free) begin
             TX <= 1'd0;
             cnt_tx <= 'd0;
             bit_tx <= 'd0;
             tx_active <= 1'd1;
-            tx_only <= !rx_start_valid;
         end else if(tx_active) begin
             if(cnt_tx == BIT_CYCLES-'d1) begin
                 cnt_tx <= 'd0;
@@ -148,7 +145,6 @@ module UART_COM#(
                     buffer_tx <= {1'd1, buffer_tx[BITWIDTH-'d1:1]};
                 end else begin
                     tx_active <= 1'd0;
-                    tx_only <= 1'd0;
                 end
             end else begin
                 cnt_tx <= cnt_tx + 'd1;

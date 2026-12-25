@@ -10,7 +10,6 @@
 
 
 module TOP_MODULE#(
-    parameter integer TEST_ENV_CMDS_BITWIDTH = 2,
     parameter integer TEST_ENV_ADR_WIDTH = 6,
     parameter integer TEST_ENV_DATA_BITWIDTH = 16
 )(
@@ -32,7 +31,7 @@ module TOP_MODULE#(
 );
 
 	// Complete bytes are transferred, the unused bits in front of CMD are zero
-	localparam SPI_BITWIDTH = 8 * ((TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / 8);
+	localparam SPI_BITWIDTH = 8 * ((2 + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / 8);
 
     wire CLK_SYS;
     // --- Using the internal clock
@@ -71,8 +70,7 @@ module TOP_MODULE#(
     //UNTER-MODULE: DEVICE UNDER TEST
     TEST_ENVIRONMENT#(
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH),
-        .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH),
-        .UINT_DATATYPE(1'd1)
+        .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) DUT(
         .CLK(CLK_SYS),
         .RSTN(RSTN),
@@ -105,8 +103,7 @@ module TOP_MODULE#(
         .DFOR_MIDDLEWARE(data_spi_to_mid),
         .DRDY(spi_mod_rdy)
     );
-    SPI_MIDDLEWARE#(
-        .BITWIDTH_CMDS(TEST_ENV_CMDS_BITWIDTH),
+    TEST_MIDDLEWARE#(
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH),
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(

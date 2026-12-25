@@ -122,8 +122,17 @@ def test_skeleton_id_depends_on_the_used_modules_only(tmp_path: Path) -> None:
     assert update_skeleton_ids(folder)[folder / "skeleton.v"] != first
 
 
-def test_echo_skeleton_keeps_its_fixed_id(tmp_path: Path) -> None:
-    echo = SKELETON.replace("4'd5", "4'd1")
-    folder = write(tmp_path, {"skeleton.v": echo})
+@pytest.mark.parametrize("dut_type", [0, 7, 8])
+def test_unused_slot_creator_and_preprocessor_keep_their_id(tmp_path: Path, dut_type: int) -> None:
+    skeleton = SKELETON.replace("4'd5", f"4'd{dut_type}").replace("0000_0000;", "1234_5678;")
+    folder = write(tmp_path, {"skeleton.v": skeleton})
     assert update_skeleton_ids(folder) == {}
-    assert (folder / "skeleton.v").read_text() == echo
+    assert (folder / "skeleton.v").read_text() == skeleton
+
+
+def test_echo_skeleton_of_the_template_has_its_hash(tmp_path: Path) -> None:
+    template = Path(__file__).parent / "template" / "common" / "00_echo" / "skeleton_echo.v"
+    folder = write(tmp_path, {"skeleton_echo.v": template.read_text()})
+    update_skeleton_ids(folder)
+    # A changed echo skeleton needs a new ID: update_skeleton_ids(<folder of the template>)
+    assert (folder / "skeleton_echo.v").read_text() == template.read_text()

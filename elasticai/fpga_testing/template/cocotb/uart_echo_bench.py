@@ -5,13 +5,12 @@ import cocotb
 from cocotb_funcs import (
     build_frame,
     clk_cycles,
+    frame_bits,
     led_is_on,
     start_clock_and_reset,
     uart_cycles_per_bit,
     uart_transmission,
 )
-
-BITS = (2, 6, 16)
 
 CMD_CNTL = 0
 CMD_WRITE = 1
@@ -22,11 +21,11 @@ ADR_SELECT_DUT = 0b000010
 ADR_LED_SET = 0b000100
 ADR_LED_TOGGLE = 0b001000
 
-frame = partial(build_frame, bits=BITS)
-
 
 @cocotb.test()
 async def top_module(dut):
+    bits = frame_bits(dut)
+    frame = partial(build_frame, bits=bits)
     cycles_per_bit = uart_cycles_per_bit(dut)
 
     sequence = [
@@ -34,7 +33,7 @@ async def top_module(dut):
         (frame(CMD_CNTL, ADR_SELECT_DUT, 0b10), True),
     ]
     for _ in range(4):
-        sequence.append((frame(CMD_WRITE, 0, random.getrandbits(BITS[2])), True))
+        sequence.append((frame(CMD_WRITE, 0, random.getrandbits(bits[2])), True))
         sequence.append((frame(CMD_CNTL, ADR_START, 0), True))
     sequence.append((frame(CMD_CNTL, ADR_LED_SET, 0), False))
 

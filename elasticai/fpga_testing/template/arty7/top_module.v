@@ -13,7 +13,6 @@
 module TOP_MODULE#(
     parameter integer UART_CNT_BAUDRATE = 216,
     parameter integer UART_TIMEOUT_BITS = 256,
-    parameter integer TEST_ENV_CMDS_BITWIDTH = 2,
     parameter integer TEST_ENV_ADR_WIDTH = 6,
     parameter integer TEST_ENV_DATA_BITWIDTH = 16
 )(
@@ -28,12 +27,12 @@ module TOP_MODULE#(
 );
     localparam UART_BITWIDTH = 8;
     localparam integer UART_NSAMP = 4;
-    localparam integer FRAME_BITWIDTH = TEST_ENV_CMDS_BITWIDTH + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH;
+    localparam integer FRAME_BITWIDTH = 2 + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH;
     // Complete bytes are transferred, the unused bits in front of CMD are zero
     localparam integer UART_FIFO_BYTE_SIZE = (FRAME_BITWIDTH + 7) / UART_BITWIDTH;
     
     //Signals for UART module
-    wire uart_mod_rdy, uart_mod_start;
+    wire uart_mod_rdy;
     wire [UART_BITWIDTH-1:0] data_uart_to_fifo, data_fifo_to_uart;
     
     wire uart_fifo_rdy;
@@ -56,8 +55,7 @@ module TOP_MODULE#(
     //UNTER-MODULE: DEVICE UNDER TEST    
     TEST_ENVIRONMENT#(
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH), 
-        .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH),
-        .UINT_DATATYPE(1'd1)
+        .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) DUT(
         .CLK(CLK_SYS),
         .RSTN(RSTN),
@@ -83,7 +81,6 @@ module TOP_MODULE#(
         .RSTN(RSTN),
         .RX(UART_RX),
         .TX(UART_TX),
-        .UART_START_FLAG(uart_mod_start),
         .UART_DIN(data_fifo_to_uart),
         .UART_DOUT(data_uart_to_fifo),
         .UART_RDY(uart_mod_rdy)
@@ -95,8 +92,6 @@ module TOP_MODULE#(
     ) UART_FIFO(
         .CLK_SYS(CLK_SYS),
         .RSTN(RSTN),
-        .START_FLAG(1'd0),
-        .UART_START_FLAG(uart_mod_start),
         .UART_RDY_FLAG(uart_mod_rdy),
         .UART_DIN(data_uart_to_fifo),
         .UART_DOUT(data_fifo_to_uart),
@@ -104,8 +99,8 @@ module TOP_MODULE#(
         .FIFO_OUT(data_fifo_to_mid),
         .FIFO_RDY(uart_fifo_rdy)  
     );
-    UART_MIDDLEWARE#(
-        .BITWIDTH_CMDS(TEST_ENV_CMDS_BITWIDTH),
+    TEST_MIDDLEWARE#(
+        .LED_RESET(1'd0),
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH),
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(

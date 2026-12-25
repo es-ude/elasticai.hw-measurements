@@ -8,12 +8,10 @@ import pytest
 from elasticai.fpga_testing import get_path_to_project
 
 from .copy_design import (
+    TargetsDevice,
     TargetsSkeleton,
     _get_template_path,
-    copy_design_arty7_files,
-    copy_design_env5_files,
-    copy_design_env6mini_files,
-    copy_skeleton,
+    copy_design_files,
 )
 
 
@@ -32,9 +30,9 @@ def test_template_path() -> None:
     assert dst.as_posix() == chck.as_posix()
 
 
-def test_copy_design_arty7_files(path) -> None:
+def test_copy_design_files_arty7(path) -> None:
     path2dst = path / "arty7"
-    copy_design_arty7_files(dest=path2dst)
+    copy_design_files(TargetsDevice.ARTY7, dest=path2dst)
 
     files_available = [file.name for file in path2dst.rglob("*.*")]
     files_available.sort()
@@ -44,7 +42,7 @@ def test_copy_design_arty7_files(path) -> None:
         "top_module.v",
         "uart_com.v",
         "uart_fifo.v",
-        "uart_middleware.v",
+        "middleware.v",
         "skeleton_echo.v",
     ]
     files_check.sort()
@@ -52,9 +50,9 @@ def test_copy_design_arty7_files(path) -> None:
     assert files_available == files_check
 
 
-def test_copy_design_env5_files(path) -> None:
+def test_copy_design_files_env5(path) -> None:
     path2dst = path / "env5"
-    copy_design_env5_files(dest=path2dst)
+    copy_design_files(TargetsDevice.ENV5, dest=path2dst)
 
     files_available = [file.name for file in path2dst.rglob("*.*")]
     files_available.sort()
@@ -62,7 +60,7 @@ def test_copy_design_env5_files(path) -> None:
         "io.xdc",
         "test_dut.v",
         "top_module.v",
-        "spi_middleware.v",
+        "middleware.v",
         "spi_slave_wclk.v",
         "skeleton_echo.v",
     ]
@@ -71,9 +69,9 @@ def test_copy_design_env5_files(path) -> None:
     assert files_available == files_check
 
 
-def test_copy_design_arty7_files_copies_the_cocotb_tests(path) -> None:
+def test_copy_design_files_arty7_copies_the_cocotb_tests(path) -> None:
     path2dst = path / "arty7_cocotb"
-    copy_design_arty7_files(dest=path2dst / "designs")
+    copy_design_files(TargetsDevice.ARTY7, dest=path2dst / "designs")
 
     files_available = sorted(file.name for file in (path2dst / "tests").iterdir())
     assert files_available == [
@@ -84,9 +82,9 @@ def test_copy_design_arty7_files_copies_the_cocotb_tests(path) -> None:
     ]
 
 
-def test_copy_design_env5_files_copies_the_cocotb_tests(path) -> None:
+def test_copy_design_files_env5_copies_the_cocotb_tests(path) -> None:
     path2dst = path / "env5_cocotb"
-    copy_design_env5_files(dest=path2dst / "designs")
+    copy_design_files(TargetsDevice.ENV5, dest=path2dst / "designs")
 
     files_available = sorted(file.name for file in (path2dst / "tests").iterdir())
     assert files_available == [
@@ -97,9 +95,9 @@ def test_copy_design_env5_files_copies_the_cocotb_tests(path) -> None:
     ]
 
 
-def test_copy_design_env6mini_files_copies_the_cocotb_tests(path) -> None:
+def test_copy_design_files_env6mini_copies_the_cocotb_tests(path) -> None:
     path2dst = path / "env6_mini_cocotb"
-    copy_design_env6mini_files(dest=path2dst / "designs")
+    copy_design_files(TargetsDevice.ENV6_MINI, dest=path2dst / "designs")
 
     files_available = sorted(file.name for file in (path2dst / "tests").iterdir())
     assert files_available == [
@@ -113,28 +111,28 @@ def test_copy_design_env6mini_files_copies_the_cocotb_tests(path) -> None:
 def test_copy_design_files_copies_the_cocotb_tests_into_given_folder(path) -> None:
     path2dst = path / "env5_own_tests"
     path2tests = path / "env5_own_tests_folder"
-    copy_design_env5_files(dest=path2dst / "designs", dest_tests=path2tests)
+    copy_design_files(TargetsDevice.ENV5, dest=path2dst / "designs", dest_tests=path2tests)
 
     assert (path2tests / "env5_test.py").is_file()
     assert not (path2dst / "tests").exists()
 
 
 @pytest.mark.parametrize(
-    "copy_design, device, package",
+    "board, device, package",
     [
-        (copy_design_arty7_files, "AMD", "xc7a100tcsg324-1"),
-        (copy_design_env5_files, "AMD", "xc7s50ftgb196-1"),
-        (copy_design_env6mini_files, "UP5K", "sg48"),
+        (TargetsDevice.ARTY7, "AMD", "xc7a100tcsg324-1"),
+        (TargetsDevice.ENV5, "AMD", "xc7s50ftgb196-1"),
+        (TargetsDevice.ENV6_MINI, "UP5K", "sg48"),
     ],
 )
 def test_copy_design_files_selects_target_in_makefile(
-    path, copy_design, device: str, package: str
+    path, board: TargetsDevice, device: str, package: str
 ) -> None:
     path2project = path / f"makefile_{device}_{package}"
     path2project.mkdir(parents=True)
     copyfile(_get_template_path() / "oss_cad" / "Makefile", path2project / "Makefile")
 
-    copy_design(dest=path2project / "designs")
+    copy_design_files(board, dest=path2project / "designs")
 
     settings = [
         line
@@ -151,10 +149,16 @@ def test_copy_design_files_selects_target_in_given_makefile(path) -> None:
     copyfile(_get_template_path() / "oss_cad" / "Makefile", path2makefile)
     path2makefile.write_text(path2makefile.read_text().replace("DEVICE = UP5K", "#DEVICE = UP5K"))
 
-    copy_design_env6mini_files(dest=path2dst / "designs", makefile=path2makefile)
+    copy_design_files(TargetsDevice.ENV6_MINI, dest=path2dst / "designs", makefile=path2makefile)
 
     assert "\nDEVICE = UP5K\n" in path2makefile.read_text()
     assert not (path2dst / "Makefile").exists()
+
+
+def test_copy_design_files_unknown_board(path) -> None:
+    with pytest.raises(ValueError, match="TargetsDevice"):
+        copy_design_files("env7", dest=path / "unknown")
+    assert not (path / "unknown").exists()
 
 
 def test_cocotb_benches_use_the_functions_of_cocotb_funcs() -> None:
@@ -166,16 +170,19 @@ def test_cocotb_benches_use_the_functions_of_cocotb_funcs() -> None:
         assert "from cocotb_funcs import" in bench.read_text()
 
 
-def test_each_board_has_its_test_runner_and_test_in_the_template_folder() -> None:
-    for board in ["arty7", "env5", "env6_mini"]:
-        assert (_get_template_path() / board / f"{board}_runner.py").is_file()
-        assert (_get_template_path() / board / f"{board}_test.py").is_file()
-    assert not list((_get_template_path() / "cocotb").glob("*_runner.py"))
+@pytest.mark.parametrize(
+    "board, interface",
+    [(TargetsDevice.ENV5, "spi"), (TargetsDevice.ENV6_MINI, "spi"), (TargetsDevice.ARTY7, "uart")],
+)
+def test_test_runner_gets_the_interface_of_the_board(path, board: TargetsDevice, interface: str) -> None:
+    project = path / f"runner_{board}"
+    copy_design_files(board, dest=project / "designs")
+    assert f'INTERFACE = "{interface}"  #' in (project / "tests" / f"{board}_test.py").read_text()
 
 
-def test_copy_design_env6mini_files(path) -> None:
+def test_copy_design_files_env6mini(path) -> None:
     path2dst = path / "env6mini"
-    copy_design_env6mini_files(dest=path2dst)
+    copy_design_files(TargetsDevice.ENV6_MINI, dest=path2dst)
 
     files_available = [file.name for file in path2dst.rglob("*.*")]
     files_available.sort()
@@ -183,7 +190,7 @@ def test_copy_design_env6mini_files(path) -> None:
         "io.pcf",
         "test_dut.v",
         "top_module.v",
-        "spi_middleware.v",
+        "middleware.v",
         "spi_slave_wclk.v",
         "skeleton_echo.v",
     ]
@@ -192,50 +199,16 @@ def test_copy_design_env6mini_files(path) -> None:
     assert files_available == files_check
 
 
-def test_copy_skeleton_string_input(path) -> None:
-    path2dst = path / "skeletons"
-    with pytest.raises(AttributeError):
-        copy_skeleton(name="wrong", num_id=0, dest=path2dst)
+@pytest.mark.parametrize("skeleton", list(TargetsSkeleton))
+def test_skeleton_is_in_the_template(skeleton: TargetsSkeleton) -> None:
+    assert (_get_template_path() / "skeleton" / f"skeleton_{skeleton.value}.v").is_file()
 
 
-def test_copy_skeleton_not_available(path) -> None:
-    path2dst = path / "skeletons"
-    with pytest.raises(AttributeError):
-        copy_skeleton(name=TargetsSkeleton.END, num_id=0, dest=path2dst)
-
-
-def test_copy_skeleton_all(path) -> None:
-    used_modules = [
-        TargetsSkeleton.FILTER,
-        TargetsSkeleton.MATH_MULT,
-        TargetsSkeleton.MATH_MAC,
-        TargetsSkeleton.RAM,
-        TargetsSkeleton.ROM,
-    ]
-
-    for idx, module in enumerate(used_modules):
-        path2dst = path / "skeletons" / module.value.lower()
-        copy_skeleton(name=module, num_id=idx, dest=path2dst)
-
-        files_available = [file.name for file in path2dst.rglob("*.*")]
-        files_available.sort()
-        files_check = [f"skeleton_{module.value.lower()}_{idx}.v"]
-        files_check.sort()
-        assert files_available == files_check
-
-
-@pytest.mark.parametrize(
-    "copy_func, board",
-    [
-        (copy_design_arty7_files, "arty7"),
-        (copy_design_env5_files, "env5"),
-        (copy_design_env6mini_files, "env6_mini"),
-    ],
-)
-def test_copy_design_files_provides_the_host_file(path, copy_func, board) -> None:
+@pytest.mark.parametrize("board", list(TargetsDevice))
+def test_copy_design_files_provides_the_host_file(path, board: TargetsDevice) -> None:
     path2dst = path / f"{board}_host"
     rmtree(path2dst, ignore_errors=True)
-    copy_func(dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
+    copy_design_files(board, dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
 
     text = (path2dst / f"{board}_device.py").read_text()
     assert "bitwidth_adr: int = 14" in text
@@ -246,11 +219,13 @@ def test_copy_design_files_provides_the_host_file(path, copy_func, board) -> Non
 def test_copy_design_files_keeps_an_adapted_host_file(path) -> None:
     path2dst = path / "host_adapted"
     rmtree(path2dst, ignore_errors=True)
-    copy_design_env6mini_files(dest=path2dst / "designs")
+    copy_design_files(TargetsDevice.ENV6_MINI, dest=path2dst / "designs")
     file = path2dst / "env6_mini_device.py"
     file.write_text(file.read_text() + "# own change\n")
 
-    copy_design_env6mini_files(dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8)
+    copy_design_files(
+        TargetsDevice.ENV6_MINI, dest=path2dst / "designs", bitwidth_adr=14, bitwidth_data=8
+    )
 
     assert file.read_text().endswith("# own change\n")
     assert "bitwidth_adr: int = 14" in file.read_text()
@@ -264,16 +239,18 @@ def test_host_file_hands_the_fpga_of_the_runtime_to_the_runner(monkeypatch, boar
     api = MagicMock()
     fpga = api.DeviceAPI.return_value
     fpga.is_active = True
-    fpga.transfer.side_effect = lambda data: data
+    fpga.fpga_transfer_data.side_effect = lambda data: data
     monkeypatch.setitem(sys.modules, "api", api)
     module = run_path(str(_get_template_path() / board / f"{board}_device.py"))
-    monkeypatch.setitem(module[device].__init__.__globals__, "sleep", lambda _: None)
+    monkeypatch.setattr("elasticai.fpga_testing.interface_handler.sleep", lambda _: None)
 
     dut = module[device]()
     dut.select_device_for_testing(1)
-    answer = dut.do_inference(bytes(range(6)))
+    dut.start()
 
     api.DeviceAPI.assert_called_once_with(host="auto", timeout=1.0)
-    fpga.set_fpga_power_state.assert_called_once_with(True)
-    assert [call.args[0] for call in fpga.transfer.call_args_list] == [b"\x02\x00\x02", bytes(range(6))]
-    assert answer == bytes(range(6))
+    fpga.fpga_set_power_state.assert_called_once_with(True)
+    assert [call.args[0] for call in fpga.fpga_transfer_data.call_args_list] == [
+        b"\x02\x00\x02",
+        b"\x01\x00\x00",
+    ]

@@ -11,8 +11,7 @@
 
 module TEST_ENVIRONMENT#(
     parameter integer BITWIDTH_DATA = 16,
-    parameter integer BITWIDTH_ADR = 6,
-    parameter integer UINT_DATATYPE = 1
+    parameter integer BITWIDTH_ADR = 6
 )(
     input wire CLK,
     input wire RSTN,
@@ -95,7 +94,8 @@ module TEST_ENVIRONMENT#(
     //  Upper 64 bit: ID of the selected DUT (DATA_ID). Lower 64 bit: CLOCK_CYCLES, NUM_DUTS and the 38 bit header (DATA_HEAD)
     //  - CLOCK_CYCLES (20-bits):   Clock cycles of the last run of the selected DUT (see above)
     //  - NUM_DUTS (6-bits):        Total number of DUTs available in this function (automated added here)
-    //  - DUT_TYPE (4-bits):        0 = Disabled, 1 = Echo, 2 = ROM, 3 = RAM, 4 = Math, 5 = Filter, 6 = Pre-Processing, 7 = elasticAI.creator,  8 = End-To-End Processor
+    //  - DUT_TYPE (4-bits):        0 = Disabled, 1 = Echo, 2 = ROM, 3 = RAM, 4 = MULT, 5 = Filter, 6 = Event windower,
+    //                              7 = Neural network (elasticAI.creator), 8 = Preprocessor (elasticAI.preprocessor), 9 = MAC, 15 = Unknown
     //  - NUM_INPUTS (12-bits):      Number of used inputs
     //  - NUM_OUTPUTS (12-bits):     Number of used outputs
     //  - BITWIDTH_IN (5-bits):     Bitwidth of input data

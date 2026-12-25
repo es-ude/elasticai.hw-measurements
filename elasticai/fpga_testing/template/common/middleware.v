@@ -5,7 +5,7 @@
 // Create Date:     19.04.2023 21:15:14
 // Last Change on:  25.12.2026
 // Copied on: 	    §{date_copy_created}
-// Module Name:     SPI middleware, translates the frames of the host into the control of the DUTs
+// Module Name:     Middleware, translates the frames of the host into the control of the DUTs
 // Target Devices:  FPGA
 // Tool Versions:   1v0
 // Dependencies:    None
@@ -15,7 +15,7 @@
 // Comments:        BITWIDTH_DATA has to be a divisor of 32, BITWIDTH_ADR has to be at least 5
 // Parameters:      BITWIDTH_DATA   --> Number of bits for data handling of the protocol
 //                  BITWIDTH_ADR    --> Number of bits for address width
-//                  BITWIDTH_CMDS   --> Number of bits for command
+//                  LED_RESET       --> State of the LED after a reset
 //////////////////////////////////////////////////////////////////////////////////
 // Description of the implemented Data Protocol
 // --------------------------------------------------- FRAME ---------------------------------------------------------
@@ -53,18 +53,18 @@
 //         REG_HEADER, for all other commands the value of the DUT at this address
 // -------------------------------------------------------------------------------------------------------------------
 
-module SPI_MIDDLEWARE#(
-    parameter integer BITWIDTH_CMDS = 2,
+module TEST_MIDDLEWARE#(
     parameter integer BITWIDTH_ADR = 6,
-    parameter integer BITWIDTH_DATA = 16
+    parameter integer BITWIDTH_DATA = 16,
+    parameter [0:0] LED_RESET = 1'd1
 )(
     // Global signals
     input wire                              CLK_SYS,
     input wire                              RSTN,
-    // Control lines between middlware and FIFO
+    // Frames from and to the interface (SPI, UART)
     input wire                              FIFO_RDY,
-    input wire [BITWIDTH_CMDS+BITWIDTH_ADR+BITWIDTH_DATA-1:0] FIFO_DIN,
-    output reg [BITWIDTH_CMDS+BITWIDTH_ADR+BITWIDTH_DATA-1:0] FIFO_DOUT,
+    input wire [BITWIDTH_ADR+BITWIDTH_DATA+1:0] FIFO_DIN,
+    output reg [BITWIDTH_ADR+BITWIDTH_DATA+1:0] FIFO_DOUT,
     // Output signals
     output reg                              LED_CONTROL,
     output wire                             DUT_DO_TEST,
@@ -82,18 +82,18 @@ module SPI_MIDDLEWARE#(
     reg [1:0] shift_test;
     reg [1:0] shift_stop;
     reg [1:0] shift_answer;
-    reg [BITWIDTH_CMDS-1:0] last_cmds;
+    reg [1:0] last_cmds;
     reg trigger_test;
     reg trigger_stop;
     wire do_update_data;
-    wire [BITWIDTH_CMDS-1:0] sel_cmds;
+    wire [1:0] sel_cmds;
     wire [BITWIDTH_ADR-1:0] sel_adr;
     wire [BITWIDTH_DATA-1:0] sel_data;
 
     // --- Slicing header information
     localparam NUM_HEAD_TRANSMISSION = 160 / BITWIDTH_DATA;
     localparam BITWIDTH_HEAD_ADR = $clog2(NUM_HEAD_TRANSMISSION);
-    wire [BITWIDTH_DATA-'d1:0] data_head_send [NUM_HEAD_TRANSMISSION-'d1:0];
+    wire [BITWIDTH_DATA-'d1:0] data_head_send [NUM_HEAD_TRANSMISSION-1:0];
     genvar i1;
     for(i1 = 0; i1 < NUM_HEAD_TRANSMISSION; i1 = i1 + 1) begin
         assign data_head_send[i1] = DUT_HEADER[i1* BITWIDTH_DATA+:BITWIDTH_DATA];
@@ -107,7 +107,7 @@ module SPI_MIDDLEWARE#(
     assign do_update_data = shift_drdy[0] && !shift_drdy[1];
     assign DUT_DO_TEST = shift_test[0] ^ shift_test[1];
     assign DUT_DO_STOP = shift_stop[0] ^ shift_stop[1];
-    assign sel_cmds = (FIFO_RDY) ? FIFO_DIN[(BITWIDTH_DATA+BITWIDTH_ADR)+:BITWIDTH_CMDS] : 'd0;
+    assign sel_cmds = (FIFO_RDY) ? FIFO_DIN[(BITWIDTH_DATA+BITWIDTH_ADR)+:2] : 'd0;
     assign sel_adr = (FIFO_RDY) ? FIFO_DIN[BITWIDTH_DATA+:BITWIDTH_ADR] : 'd0;
     assign sel_data = (FIFO_RDY) ? FIFO_DIN[0+:BITWIDTH_DATA] : 'd0;
 
@@ -123,7 +123,7 @@ module SPI_MIDDLEWARE#(
             last_cmds <= 'd0;
             FIFO_DOUT <= 'd0;
 
-            LED_CONTROL <= 1'd1;
+            LED_CONTROL <= LED_RESET;
             trigger_test <= 1'd0;
             trigger_stop <= 1'd0;
             DUT_SEL <= 'd0;

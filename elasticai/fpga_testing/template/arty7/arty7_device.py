@@ -1,4 +1,4 @@
-"""Running the on-device tests on the Digilent Arty A7 (design of copy_design_arty7_files) over its serial port.
+"""Running the on-device tests on the Digilent Arty A7 (design of copy_design_files) over its serial port.
 
     uv run python arty7_device.py
 
@@ -40,7 +40,7 @@ class _HandlerUSB(InterfaceHandler):
     def close(self) -> None:
         self._serial.close()
 
-    def transfer(self, data: bytes) -> bytes:
+    def fpga_transfer_data(self, data: bytes) -> bytes:
         self._serial.reset_input_buffer()  # Without leftovers of a disturbed transmission
         self._serial.write(data)
         return self._serial.read(len(data))

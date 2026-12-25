@@ -9,43 +9,6 @@ from cocotb_tools.runner import get_runner
 from elasticai.fpga_testing import get_path_to_project
 
 
-def run_cocotb_sim_for_src_dir(
-    src_files: Iterable[str] | Iterable[Path],
-    top_module_name: str,
-    cocotb_test_module: str,
-    path2src: str = "",
-    defines: dict | Callable[[], dict] = lambda: {},
-    params: dict | Callable[[], dict] = lambda: {},
-    timescale: tuple[str, str] = ("1ps", "1fs"),
-    en_debug_mode: bool = True,
-    waveform_save_dst: str = "",
-) -> Path:
-    """Function for running Verilog/VHDL Simulation using COCOTB environment
-    :param src_files:           List with source files of each used Verilog/VHDL file
-    :param top_module_name:     Name of the top module (from file)
-    :param cocotb_test_module:  Fully qualified name of python module containing cotName of the cocotb testbench in Python
-    :param path2src:            Path to the folder in which all src files are available for testing
-    :param defines:             Dictionary of parameters to pass to the module [key: value, ...] - usable only in Verilog
-    :param params:              Dictionary of parameters to pass to the module [key: value, ...] - value will be ignored
-    :param timescale:           Tuple with Timescale value for simulation (step, accuracy)
-    :param en_debug_mode:       Enable debug mode
-    :param waveform_save_dst:   Path to the destination folder for saving waveform file,
-                                relative paths start at the project root
-    :return:                    Path to folder which includes waveform file [Default: simulation output folder]
-    """
-    _path2src = Path(path2src)
-    return run_cocotb_sim(
-        src_files=[_path2src / f for f in src_files],
-        top_module_name=top_module_name,
-        cocotb_test_module=cocotb_test_module,
-        defines=defines,
-        params=params,
-        timescale=timescale,
-        en_debug_mode=en_debug_mode,
-        waveform_save_dst=waveform_save_dst,
-    )
-
-
 def _build_language_map() -> dict[str, str]:
     language_mapping = {}
     for ks, language in [((".v", ".sv"), "verilog"), ((".vhd", ".vhdl"), "vhdl")]:

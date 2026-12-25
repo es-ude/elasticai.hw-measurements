@@ -28,8 +28,6 @@ class TargetsDevice(StrEnum):
 class TargetsSkeleton(Enum):
     """Skeletons of the template, used for HardwareTestFixture.add_skeleton()"""
 
-    FILTER = "filter"
-    ROM = "rom"
     RAM = "ram"
     MULT = "mult"
     MAC = "mac"

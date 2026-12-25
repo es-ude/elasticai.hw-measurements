@@ -8,21 +8,19 @@ from elasticai.fpga_testing.definitions import ConfigurationID
 from elasticai.fpga_testing.runner.cases import (
     EchoCase,
     ExperimentCase,
-    FilterCase,
     MacCase,
     MultCase,
     RamCase,
-    RomCase,
 )
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 
+# Cases for the types of elasticAI.creator (ROM_LUT, NeuralNetworks) and elasticAI.preprocessor (Filters,
+# Preprocessor) are in these repos, they are handed over with the argument `cases` of run_embedded_test()
 CASES: dict[ConfigurationID, type[ExperimentCase]] = {
     ConfigurationID.Echo: EchoCase,
-    ConfigurationID.ROM_LUT: RomCase,
     ConfigurationID.RAM: RamCase,
     ConfigurationID.MULT: MultCase,
     ConfigurationID.MAC: MacCase,
-    ConfigurationID.Filters: FilterCase,
 }
 
 
@@ -40,7 +38,7 @@ class ExperimentSettings:
 
 DefaultSettingsExp = ExperimentSettings(
     host="auto",
-    selected_dut=[1, 2],
+    selected_dut=[int(dut_type) for dut_type in CASES],
 )
 
 

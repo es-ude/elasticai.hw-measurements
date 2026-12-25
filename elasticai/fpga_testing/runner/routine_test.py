@@ -42,18 +42,6 @@ def test_embedded_nothing_test(sets: ExperimentSettings) -> None:
         assert False
 
 
-def test_embedded_pipeline_test(sets: ExperimentSettings) -> None:
-    dut = DummyRunner
-    dut.set_dut_mode(dut, ConfigurationID.Preprocessor)
-
-    try:
-        run_embedded_test(device=dut, settings=sets, show_plots=False)
-    except NotImplementedError:
-        assert True
-    else:
-        assert False
-
-
 def test_embedded_windower_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.EventWindower)
@@ -78,17 +66,6 @@ def test_embedded_echo_test(sets: ExperimentSettings) -> None:
 
 
 @pytest.mark.slow
-def test_embedded_rom_test(sets: ExperimentSettings) -> None:
-    dut = DummyRunner
-    dut.set_dut_mode(dut, ConfigurationID.ROM_LUT)
-
-    path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
-    assert "rom" in path2test.as_posix()
-    assert path2test.is_dir()
-    assert (path2test / "results_rom.h5").exists()
-
-
-@pytest.mark.slow
 def test_embedded_ram_test(sets: ExperimentSettings) -> None:
     dut = DummyRunner
     dut.set_dut_mode(dut, ConfigurationID.RAM)
@@ -110,22 +87,12 @@ def test_embedded_mult_test(sets: ExperimentSettings) -> None:
     assert (path2test / "results_mult.h5").exists()
 
 
-@pytest.mark.slow
-def test_embedded_filter_test(sets: ExperimentSettings) -> None:
+@pytest.mark.parametrize("dut_type", ["ROM_LUT", "Filters", "NeuralNetworks", "Preprocessor"])
+def test_types_of_other_repos_need_an_own_case(sets: ExperimentSettings, dut_type: str) -> None:
     dut = DummyRunner
-    dut.set_dut_mode(dut, ConfigurationID.Filters)
+    dut.set_dut_mode(dut, ConfigurationID[dut_type])
 
-    path2test = run_embedded_test(device=dut, settings=sets, show_plots=False)[-1]
-    assert "filter" in path2test.as_posix()
-    assert path2test.is_dir()
-    assert (path2test / "results_filter.h5").exists()
-
-
-def test_embedded_dnn_test_not_implemented(sets: ExperimentSettings) -> None:
-    dut = DummyRunner
-    dut.set_dut_mode(dut, ConfigurationID.NeuralNetworks)
-
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(NotImplementedError, match=f"{dut_type}.*cases"):
         run_embedded_test(device=dut, settings=sets, show_plots=False)
 
 

@@ -61,7 +61,7 @@ copy_design_files(TargetsDevice.ENV5, bitwidth_adr=14, bitwidth_data=8)
 ```
 The values are written into `top_module.v` and the host file, the testbenches read them from the top module. An own device class has to use the same values (arguments `bitwidth_adr` and `bitwidth_data` of `InterfaceRunner`). The address needs at least 5 bit, the data 8 or 16 bit. A frame is filled with zeros to complete bytes.
 
-With 8 bit data, only the echo DUT of the template works with its default parameters. The skeletons `FILTER` and `RAM` need a smaller `BITWIDTH_IN` then, the `MULT` skeleton transmits only the upper 8 bit of its result.
+With 8 bit data, only the echo DUT of the template works with its default parameters. The skeleton `RAM` needs a smaller `BITWIDTH_IN` then, the `MULT` skeleton transmits only the upper 8 bit of its result.
 
 ### Status instead of handshake pins
 No board has handshake pins, the state of a run is read with the status word (`get_status()`). The free pins are commented
@@ -137,8 +137,8 @@ the same for all of them (start lock, stop, status, clock cycles, number of resu
 | `ADR`, `DATA_OUT` | Reading the outputs, starting with address 0. They are stable until the next start |
 | `DATA_HEAD`, `DATA_ID` | Header (type, sizes, bitwidths) and ID |
 
-A value which is wider than the data bus takes several addresses, the lowest word first. The skeletons `ECHO`, `FILTER`,
-`ROM`, `RAM`, `MULT` and `MAC` of this repo expect and deliver their values at the upper bits of the data field
+A value which is wider than the data bus takes several addresses, the lowest word first. The skeletons `ECHO`,
+`RAM`, `MULT` and `MAC` of this repo expect and deliver their values at the upper bits of the data field
 (`get_data_scaling_value`), the ones of elasticAI.creator and elasticAI.preprocessor at the lower bits.
 
 ### Operating a DUT
@@ -183,7 +183,6 @@ The skeletons of this repo instantiate a module which is not part of it. It has 
 | `MULT` | `MULT_SIGNED` | `mult_dsp_signed.v`, `mult_lut_signed.v`, `mult_dadda_s*.v` (not the sequential `mult_booth_signed.v`) |
 | `MAC` | `MAC_CORE` and `MULT_SIGNED` | `mac_core.v` |
 | `RAM` | `BRAM_SINGLE` | `bram_single_port.v` |
-| `ROM`, `FILTER` | `LUT_WVF_GEN0`, `Filter_IIR_1` | no, replace the instance by your own module |
 
 ### ID of a skeleton
 Each skeleton has a 64 bit ID, which is returned by `get_dut_config(slot).dut_id`:
@@ -191,7 +190,7 @@ Each skeleton has a 64 bit ID, which is returned by `get_dut_config(slot).dut_id
 | DUT type          | ID                                             |
 |-------------------|------------------------------------------------|
 | 0 (unused slot)   | `0xDEADBEEFDEADBEEF`                           |
-| 7 (NeuralNetworks), 8 (Preprocessor) | hash of the network or the chain, written by elasticAI.creator or elasticAI.preprocessor |
+| 2 (ROM), 5 (filter), 7 (network), 8 (preprocessor) | hash of the files behind the skeleton, written by elasticAI.creator or elasticAI.preprocessor |
 | all other types   | hash of the skeleton and the modules it uses   |
 
 The hash is written into `localparam SKELETON_ID` of the skeletons with `update_skeleton_ids`. Call it after adding your DUT and before building the bitstream. Without this call the ID is 0. All used modules have to lie in the given folder:
@@ -202,22 +201,22 @@ from elasticai.fpga_testing.verilog_hash import update_skeleton_ids
 update_skeleton_ids(Path("designs"))
 ```
 
-Available skeletons: `FILTER`, `ROM`, `RAM`, `MULT` and `MAC`. The DUT type in the header decides which test case runs on the device (`ConfigurationID`):
+Available skeletons: `RAM`, `MULT` and `MAC`. The ones for a ROM and a network are in elasticAI.creator, the ones for a filter and a preprocessing chain in elasticAI.preprocessor, together with their test cases. The DUT type in the header decides which test case runs on the device (`ConfigurationID`):
 
 | DUT type | ID | Test case on the computer (`runner/cases`) |
 |----------|----|---------------------------|
 | Echo | 1 | `EchoCase` |
-| ROM (LUT) | 2 | `RomCase` |
+| ROM_LUT | 2 | `RomCase` of elasticAI.creator (`creator_plugins/skeleton/device_cases.py`) |
 | RAM | 3 | `RamCase` |
 | MULT | 4 | `MultCase` |
-| Filters | 5 | `FilterCase` (Bode plot) |
+| Filters | 5 | `FilterCase` of elasticAI.preprocessor (`preprocessor_plugins/skeleton/device_cases.py`) |
 | Event windower | 6 | not implemented |
-| NeuralNetworks (elasticAI.creator) | 7 | own case, see [Adding a test case](#adding-a-test-case) |
-| Preprocessor (elasticAI.preprocessor) | 8 | own case, see [Adding a test case](#adding-a-test-case) |
+| NeuralNetworks | 7 | `NetworkCase` of elasticAI.creator |
+| Preprocessor | 8 | `PreprocessorCase` of elasticAI.preprocessor |
 | MAC | 9 | `MacCase` |
 | UNKNOWN | 15 | all other IDs |
 
-A selected type without a test case raises `NotImplementedError`.
+The cases of the other repos are handed over with `cases`, see [Adding a test case](#adding-a-test-case). A selected type without a test case raises `NotImplementedError`.
 
 ## Running the tests on the device
 `run_embedded_test(device=MyDevice)` (see below for the device class) reads the header of all slots of `TEST_ENVIRONMENT` and runs a test case for each DUT, whose type (see table above) is listed in `selected_dut` of the file `config/Config_Exp.yaml`. The slot of the DUT is used to select it on the device. The file contains `host` (`auto` as default) and `selected_dut`. It is created with default values at the first run, as well as the settings of each test case (`config/Config_<slot>_<case>.yaml`). The settings do not contain values of the header (e.g. bitwidths), so they stay valid for a new design. A settings file with other entries is rejected, delete it then. The results of each run are saved in `runs/<date>_<time>_<case>_<slot>`: the plots and the data as HDF5 file `results_<case>.h5` (with the settings of the test case as attribute). `EchoCase`, `RamCase`, `MultCase` and `MacCase` compare the answers with the expected values: the result is printed and saved as `passed`. The files can be read with `read_measurement(path, load_settings=True)` from `elasticai.hw_measurements` (the same format as the measurements of the DAQ systems). Lists of arrays with different lengths (e.g. one waveform per frequency) are returned as lists.

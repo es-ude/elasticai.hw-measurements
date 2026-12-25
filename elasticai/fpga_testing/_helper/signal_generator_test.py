@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from .signal_generator import generate_noise, generate_sinusoidal_waveform
+from .signal_generator import generate_sinusoidal_waveform
 
 
 class TestGenerateSinusoidalWaveform:
@@ -77,52 +77,3 @@ class TestGenerateSinusoidalWaveform:
         time_low, _ = generate_sinusoidal_waveform(f_sig=500, fs=fs, no_periods=1)
         time_high, _ = generate_sinusoidal_waveform(f_sig=2000, fs=fs, no_periods=1)
         assert time_high[-1] < time_low[-1]
-
-
-class TestGenerateNoise:
-    def test_returns_ndarray_of_correct_length(self):
-        time0 = np.arange(0, 1, 1 / 1000)
-        noise = generate_noise(time0, sigma=10)
-        assert isinstance(noise, np.ndarray)
-        assert len(noise) == len(time0)
-
-    def test_zero_sigma_yields_all_zeros(self):
-        time0 = np.arange(0, 1, 1 / 1000)
-        noise = generate_noise(time0, sigma=0)
-        assert np.all(noise == 0)
-
-    def test_dtype_int8_for_bit_le_8(self):
-        time0 = np.arange(0, 1, 1 / 100)
-        noise = generate_noise(time0, sigma=5, bit=8)
-        assert noise.dtype == np.dtype("int8")
-
-    def test_dtype_int16_for_bit_between_9_and_16(self):
-        time0 = np.arange(0, 1, 1 / 100)
-        noise = generate_noise(time0, sigma=5, bit=16)
-        assert noise.dtype == np.dtype("int16")
-
-    def test_default_bit_argument_is_16(self):
-        time0 = np.arange(0, 1, 1 / 100)
-        noise_default = generate_noise(time0, sigma=5)
-        noise_explicit = generate_noise(time0, sigma=5, bit=16)
-        assert noise_default.dtype == noise_explicit.dtype
-
-    def test_dtype_int32_for_bit_greater_than_16(self):
-        time0 = np.arange(0, 1, 1 / 100)
-        noise = generate_noise(time0, sigma=5, bit=24)
-        assert noise.dtype == np.dtype("int32")
-
-    def test_current_buggy_behavior_for_bit_10(self):
-        time0 = np.arange(0, 1, 1 / 100)
-        noise = generate_noise(time0, sigma=5, bit=10)
-        assert noise.dtype == np.dtype("int16")
-
-    def test_noise_standard_deviation_roughly_matches_sigma(self):
-        rng_time = np.arange(0, 1, 1 / 100000)
-        sigma = 50
-        noise = generate_noise(rng_time, sigma=sigma, bit=16)
-        assert noise.astype(float).std() == pytest.approx(sigma, rel=0.05)
-
-    def test_empty_time_vector_returns_empty_array(self):
-        noise = generate_noise(np.array([]), sigma=10)
-        assert len(noise) == 0

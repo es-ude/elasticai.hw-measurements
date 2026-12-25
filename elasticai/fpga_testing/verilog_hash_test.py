@@ -100,7 +100,7 @@ SKELETON = """module SKELETON_X(
     output wire [31:0] DATA_HEAD,
     output wire [63:0] DATA_ID
 );
-    assign DATA_HEAD = {4'd5, 28'd0};
+    assign DATA_HEAD = {4'd3, 28'd0};
     localparam [63:0] SKELETON_ID = 64'h0000_0000_0000_0000;
     assign DATA_ID = SKELETON_ID;
     A dut();
@@ -122,9 +122,9 @@ def test_skeleton_id_depends_on_the_used_modules_only(tmp_path: Path) -> None:
     assert update_skeleton_ids(folder)[folder / "skeleton.v"] != first
 
 
-@pytest.mark.parametrize("dut_type", [0, 7, 8])
+@pytest.mark.parametrize("dut_type", [0, 2, 5, 7, 8])
 def test_unused_slot_creator_and_preprocessor_keep_their_id(tmp_path: Path, dut_type: int) -> None:
-    skeleton = SKELETON.replace("4'd5", f"4'd{dut_type}").replace("0000_0000;", "1234_5678;")
+    skeleton = SKELETON.replace("4'd3", f"4'd{dut_type}").replace("0000_0000;", "1234_5678;")
     folder = write(tmp_path, {"skeleton.v": skeleton})
     assert update_skeleton_ids(folder) == {}
     assert (folder / "skeleton.v").read_text() == skeleton

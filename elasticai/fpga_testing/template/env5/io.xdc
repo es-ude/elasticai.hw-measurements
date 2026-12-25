@@ -15,7 +15,8 @@ set_property -dict {PACKAGE_PIN H12 IOSTANDARD LVCMOS33} [get_ports LED]
 
 # --- GPIO (FPGA <--> MCU)
 #set_property -dict {PACKAGE_PIN M13 IOSTANDARD LVCMOS33} [get_ports M_GPIO[0]]
-#set_property -dict {PACKAGE_PIN P13 IOSTANDARD LVCMOS33} [get_ports M_GPIO[1]]
+# M_GPIO[1], replaces the DONE pin of the FPGA (MCU: GPIO14 with pull-down)
+set_property -dict {PACKAGE_PIN P13 IOSTANDARD LVCMOS33} [get_ports FPGA_DONE]
 #set_property -dict {PACKAGE_PIN L12 IOSTANDARD LVCMOS33} [get_ports M_GPIO[2]]
 set_property -dict {PACKAGE_PIN P10 IOSTANDARD LVCMOS33} [get_ports RSTN]
 set_property PULLUP true [get_ports RSTN]
@@ -29,11 +30,11 @@ set_property PULLUP true [get_ports RSTN]
 #set_property -dict {PACKAGE_PIN D12 IOSTANDARD LVCMOS33} [get_ports F_GPIO[5]]
 
 # --- Timing Constraints
-create_clock -add -name clk_sys -period 5 [get_ports CLK_SYS]
+create_clock -add -name clk_sys -period 10 [get_ports CLK_SYS]
 create_clock -add -name spi_clock -period 100 [get_ports SPI_SCLK]
 
 # nextpnr-xilinx ignores the following commands with a warning, Vivado evaluates them
-set_false_path -from [get_ports RSTN] -to [all_outputs]
+set_false_path -from [get_ports RSTN]
 set_clock_groups -asynchronous -group [get_clocks clk_sys] -group [get_clocks spi_clock]
 set_input_delay -clock spi_clock -max 10 [get_ports {SPI_MOSI SPI_CSN}]
 set_input_delay -clock spi_clock -min 2  [get_ports {SPI_MOSI SPI_CSN}]
@@ -43,3 +44,8 @@ set_output_delay -clock spi_clock -min 2  [get_ports SPI_MISO]
 # --- Configuration voltage (3.3 V IO)
 set_property CFGBVS VCCO [current_design]
 set_property CONFIG_VOLTAGE 3.3 [current_design]
+
+# --- Faster start from the flash (only Vivado evaluates these settings)
+set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+set_property BITSTREAM.CONFIG.CONFIGRATE 50 [current_design]
+set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 1 [current_design]

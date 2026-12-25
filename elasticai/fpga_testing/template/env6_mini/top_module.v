@@ -53,6 +53,14 @@ module TOP_MODULE#(
     );
 `endif
 
+    // --- Reset, synchronous to CLK_SYS: all modules leave it in the same clock cycle
+    (* ASYNC_REG = "TRUE" *) reg [1:0] shift_rstn = 2'd0;
+    wire rstn_sync;
+    assign rstn_sync = shift_rstn[1];
+    always@(posedge CLK_SYS) begin
+        shift_rstn <= {shift_rstn[0], RSTN};
+    end
+
     //Signals for SPI module
     wire spi_mod_rdy;
     wire [SPI_BITWIDTH-1:0] data_spi_to_mid, data_mid_to_spi;
@@ -73,7 +81,7 @@ module TOP_MODULE#(
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) DUT(
         .CLK(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .START_FLAG(dut_start_flag),
         .STOP_FLAG(dut_stop_flag),
         .SEL(dut_sel),
@@ -94,7 +102,7 @@ module TOP_MODULE#(
         .MSB(1'd1)
     ) SPI_MOD (
         .CLK_SYS(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .CSN(SPI_CSN),
         .SCLK(SPI_SCLK),
         .MOSI(SPI_MOSI),
@@ -108,7 +116,7 @@ module TOP_MODULE#(
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(
         .CLK_SYS(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .FIFO_RDY(spi_mod_rdy),
         .FIFO_DIN(data_spi_to_mid),
         .FIFO_DOUT(data_mid_to_spi),

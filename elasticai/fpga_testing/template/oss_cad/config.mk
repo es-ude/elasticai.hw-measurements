@@ -2,6 +2,15 @@ PRJ_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 SRC_ROOT := $(PRJ_ROOT)/$(SRC_DIR)
 SCRIPTS_ROOT := $(PRJ_ROOT)/scripts
 BUILD_OUT := $(PRJ_ROOT)/build
+
+# Sources without the testbenches, each folder with sources is an include folder
+VLOG_SRC := $(shell find $(SRC_ROOT)/ -type f \( -iname "*.v" -o -iname "*.sv" \) ! -iname "*_tb.v")
+VLOG_HDR := $(shell find $(SRC_ROOT)/ -type f \( -iname "*.vh" -o -iname "*.svh" \))
+INCLUDE_FLAGS := $(addprefix -I,$(sort $(dir $(VLOG_SRC) $(VLOG_HDR))))
+# Memory files are linked into the folder in which yosys runs, so $$readmemh("<name>.mem") finds them
+MEM_SRC := $(shell find $(SRC_ROOT)/ -type f \( -iname "*.mem" -o -iname "*.hex" \))
+LINK_MEM = $(if $(MEM_SRC),ln -sf $(MEM_SRC) $(BUILD_OUT)/synth/,)
+
 ifeq ($(DEVICE),AMD)
     BITEXT := bit
 else

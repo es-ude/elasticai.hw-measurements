@@ -68,7 +68,13 @@ No board has handshake pins, the state of a run is read with the status word (`g
 out in `io.xdc` (env5) and `io.pcf` (env6 mini), so they can be used for an own design. On the Arty A7, LED[1] shows the
 start and LED[3] a valid result.
 
+The env5 has one exception: due to an error of the board, the MCU cannot read the DONE pin of the FPGA. Its top module passes
+the end of the configuration to pin P13 (`FPGA_DONE`, GPIO14 of the MCU, which needs a pull-down). A design has only one
+`STARTUPE2`, so an own DUT must not use this primitive.
+
 ## Building the bitstream
+The design folder can contain Verilog files, headers (`.vh`, `.svh`) and memory files (`.mem`, `.hex`), also in subfolders. Use only the file names in `` `include `` and `$readmemh`.
+
 `DEVICE` and `PACKAGE` of the board (see the table above) are selected in the `Makefile` of the project by `copy_design_files()`, if the file `Makefile` exists next to the folder `designs` (or if it is given with the argument `makefile`). Only the settings of the board are changed, so you have to set `TOP` and `FREQ` on your own. Build the bitstream in the ``devenv`` shell:
 ```bash
 make bitstream
@@ -92,7 +98,7 @@ copy_design_files(TargetsDevice.ENV6_MINI)
 uv run pytest tests/env6_mini_test.py
 ```
 The runner uses the marker `simulation` and needs Icarus Verilog.
-The design of the ENV6.mini uses the iCE40 primitive `SB_GB` as clock buffer. It is bypassed in the simulation with the define `SIMULATION` (set by the runner).
+The design of the ENV6.mini uses the iCE40 primitive `SB_GB` as clock buffer. It is bypassed in the simulation with the define `SIMULATION` (set by the runner), as well as the primitive `STARTUPE2` of the ENV5.
 
 For your own testbenches, use the function `run_cocotb_sim` of the module `elasticai.fpga_testing.simulation.cocotb_runner` (the copied runners show how it is called):
 ```python

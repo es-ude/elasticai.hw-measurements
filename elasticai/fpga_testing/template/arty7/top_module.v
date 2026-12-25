@@ -31,6 +31,14 @@ module TOP_MODULE#(
     // Complete bytes are transferred, the unused bits in front of CMD are zero
     localparam integer UART_FIFO_BYTE_SIZE = (FRAME_BITWIDTH + 7) / UART_BITWIDTH;
     
+    // --- Reset, synchronous to CLK_SYS: all modules leave it in the same clock cycle
+    (* ASYNC_REG = "TRUE" *) reg [1:0] shift_rstn = 2'd0;
+    wire rstn_sync;
+    assign rstn_sync = shift_rstn[1];
+    always@(posedge CLK_SYS) begin
+        shift_rstn <= {shift_rstn[0], RSTN};
+    end
+
     //Signals for UART module
     wire uart_mod_rdy;
     wire [UART_BITWIDTH-1:0] data_uart_to_fifo, data_fifo_to_uart;
@@ -58,7 +66,7 @@ module TOP_MODULE#(
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) DUT(
         .CLK(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .START_FLAG(dut_start_flag),
         .STOP_FLAG(dut_stop_flag),
         .SEL(dut_sel),
@@ -78,7 +86,7 @@ module TOP_MODULE#(
         .NSAMP(UART_NSAMP)
     ) UART_MOD (
         .CLK_SYS(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .RX(UART_RX),
         .TX(UART_TX),
         .UART_DIN(data_fifo_to_uart),
@@ -91,7 +99,7 @@ module TOP_MODULE#(
         .TIMEOUT_CYCLES(UART_TIMEOUT_BITS * UART_NSAMP * UART_CNT_BAUDRATE)
     ) UART_FIFO(
         .CLK_SYS(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .UART_RDY_FLAG(uart_mod_rdy),
         .UART_DIN(data_uart_to_fifo),
         .UART_DOUT(data_fifo_to_uart),
@@ -105,7 +113,7 @@ module TOP_MODULE#(
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(
         .CLK_SYS(CLK_SYS),
-        .RSTN(RSTN),
+        .RSTN(rstn_sync),
         .FIFO_RDY(uart_fifo_rdy),
         .FIFO_DIN(data_fifo_to_mid[FRAME_BITWIDTH-1:0]),
         .FIFO_DOUT(answer_mid),

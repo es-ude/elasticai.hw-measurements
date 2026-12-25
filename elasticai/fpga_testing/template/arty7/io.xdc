@@ -24,4 +24,9 @@ set_property PULLUP true [get_ports UART_RX]
 create_clock -add -name clk_sys -period 10 [get_ports CLK_SYS]
 
 # nextpnr-xilinx ignores the following command with a warning, Vivado evaluates it
-set_false_path -from [get_ports RSTN] -to [all_outputs]
+set_false_path -from [get_ports RSTN]
+
+# --- Faster start from the flash (only Vivado evaluates these settings)
+set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+set_property BITSTREAM.CONFIG.CONFIGRATE 50 [current_design]
+set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 1 [current_design]

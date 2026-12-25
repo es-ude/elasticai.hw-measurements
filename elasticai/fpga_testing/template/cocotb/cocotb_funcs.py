@@ -3,6 +3,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge
 
 PERIOD_CLK_NS = 5
+BITS_CMD = 2
 
 
 def clock_port(dut):
@@ -22,8 +23,6 @@ async def start_clock_and_reset(dut, period_ns: int = PERIOD_CLK_NS) -> None:
     clk = clock_port(dut)
     clk.value = 0
     dut.RSTN.value = 0
-    if hasattr(dut, "UPSTREAM_READY"):
-        dut.UPSTREAM_READY.value = 0  # Input of the MCU (Arty A7: switch SW0)
     cocotb.start_soon(Clock(clk, period_ns, unit="ns").start())
     await clk_cycles(dut, 8)
     for idx in range(4):
@@ -32,6 +31,15 @@ async def start_clock_and_reset(dut, period_ns: int = PERIOD_CLK_NS) -> None:
         await RisingEdge(clk)
     dut.RSTN.value = 1
     await clk_cycles(dut, 2)
+
+
+def frame_bits(dut) -> tuple[int, int, int]:
+    """Number of bits of command, address and data of a frame, the last two are parameters of the top module"""
+    return (
+        BITS_CMD,
+        dut.TEST_ENV_ADR_WIDTH.value.to_unsigned(),
+        dut.TEST_ENV_DATA_BITWIDTH.value.to_unsigned(),
+    )
 
 
 def build_frame(cmd: int, adr: int, data: int, bits: tuple[int, int, int]) -> str:

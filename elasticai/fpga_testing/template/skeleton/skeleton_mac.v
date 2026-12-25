@@ -56,7 +56,7 @@ localparam integer SIZE_OUTPUT = 1;
 localparam integer NUM_STEPS = (NUM_PARAMS + NUM_MULT - 1) / NUM_MULT;
 localparam integer BITWIDTH_STEP = $clog2(NUM_STEPS + 2);
 
-assign DATA_HEAD = {4'd4, SIZE_INPUT[11:0], SIZE_OUTPUT[11:0], BITWIDTH_IN[4:0], BITWIDTH_IN[4:0]};
+assign DATA_HEAD = {4'd9, SIZE_INPUT[11:0], SIZE_OUTPUT[11:0], BITWIDTH_IN[4:0], BITWIDTH_IN[4:0]};
 // Set by update_skeleton_ids() (hash of this file and the modules it uses)
 localparam [63:0] SKELETON_ID = 64'h0000_0000_0000_0000;
 assign DATA_ID = SKELETON_ID;

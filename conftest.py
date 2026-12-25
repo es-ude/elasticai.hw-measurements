@@ -6,6 +6,8 @@ import pytest
 # Folders created by the tests, deleted at the start and the end of each test session.
 # Test code writes into sub-folders of "temp_test", e.g. get_path_to_project("temp_test/files").
 TEST_FOLDERS = ["build_sim", "temp_test"]
+# Fixture hardware_test_fixture for the tests on a board
+pytest_plugins = ["elasticai.fpga_testing.on_device.hardware_pytest"]
 
 
 def _clean_test_folders() -> None:

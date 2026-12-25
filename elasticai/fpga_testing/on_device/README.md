@@ -88,7 +88,7 @@ hardware_test_fixture.build()
 hardware_test_fixture.run(mult_bench)  # own testbench, which selects slot 2
 ```
 
-- The types are `filter`, `rom`, `ram`, `mult`, `mac` (`TargetsSkeleton` or the
+- The types are `ram`, `mult`, `mac` (`TargetsSkeleton` or the
   name as string).
 - These skeletons contain a placeholder for the DUT (marked with `JUST REPLACE HERE`). Its module is not part of this
   package and has to be added with `add_srcs()`, otherwise the build fails.
@@ -105,7 +105,8 @@ slot behind `NUM_DUT` delivers zeros.
 
 `run_embedded_test` tests the DUTs which are already on the board. The type of a DUT (`ConfigurationID` in its header)
 selects the test case. Types without a case in this package, e.g. a network of elasticAI.creator, get an own one with the
-argument `cases`. This package does not have to be changed for it:
+argument `cases`. This package does not have to be changed for it. Ready-made cases are in elasticAI.creator (`NetworkCase`,
+`RomCase`) and elasticAI.preprocessor (`PreprocessorCase`, `FilterCase`), a simple own one looks like this:
 
 ```python
 from dataclasses import dataclass

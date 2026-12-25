@@ -19,20 +19,3 @@ def generate_sinusoidal_waveform(
 
     data_in = np.array(offset + amp * np.cos(2 * np.pi * time0 * f_sig), dtype=int)
     return time0, data_in
-
-
-def generate_noise(time: np.ndarray, sigma: float, bit: int = 16) -> np.ndarray:
-    """Function to generate noise for testing digital filters
-    Args:
-        time:   numpy array with time vector
-        sigma:  noise standard deviation
-        bit:    effective bitwidth of signal
-    """
-
-    if bit > 16:
-        data_type = "int32"
-    elif bit > 8:
-        data_type = "int16"
-    else:
-        data_type = "int8"
-    return np.array(object=np.random.normal(0, sigma, time.size), dtype=data_type)

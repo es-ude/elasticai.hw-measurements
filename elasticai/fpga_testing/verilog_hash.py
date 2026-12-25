@@ -3,9 +3,9 @@ import re
 from pathlib import Path
 
 VERILOG_SUFFIXES = (".v", ".sv")
-# Types of the DUT header with a fixed ID: 0 (unused slot, 0xDEADBEEFDEADBEEF), 7 (NeuralNetworks) and 8
-# (Preprocessor), whose hash is already written by elasticAI.creator and elasticAI.preprocessor
-TYPES_WITH_FIXED_ID = (0, 7, 8)
+# Types of the DUT header with a fixed ID: 0 (unused slot, 0xDEADBEEFDEADBEEF) and the types whose hash is already
+# written by elasticAI.creator (2 ROM_LUT, 7 NeuralNetworks) and elasticAI.preprocessor (5 Filters, 8 Preprocessor)
+TYPES_WITH_FIXED_ID = (0, 2, 5, 7, 8)
 
 _SKELETON_ID = re.compile(r"(localparam\s*\[63:0\]\s*SKELETON_ID\s*=\s*64'h)([0-9a-fA-F_]+)")
 _SKELETON_TYPE = re.compile(r"DATA_HEAD\s*=\s*\{\s*4'd(\d+)")

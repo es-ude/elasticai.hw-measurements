@@ -84,10 +84,10 @@ class TestADC(unittest.TestCase):
         set0.delta_steps = 0.5
         set0.num_rpt = 2
 
-        path2yaml = get_path_to_project("temp_test/charac_config") / "adc"
-        hndl = CharacterizationADC(path2yaml=path2yaml)
-        self.assertTrue(path2yaml.exists())
-        self.assertTrue((path2yaml / "Config_TestADC.yaml").exists())
+        path2config = get_path_to_project("temp_test/charac_config") / "adc"
+        hndl = CharacterizationADC(path2config=path2config)
+        self.assertTrue(path2config.exists())
+        self.assertTrue((path2config / "Config_TestADC.json").exists())
 
         hndl.settings = set0
         results = hndl.run_test_transfer(
@@ -107,7 +107,7 @@ class TestADC(unittest.TestCase):
         set0.adc_chnl = [0, 1]
         set0.daq_ovr = 3
 
-        hndl = CharacterizationADC(path2yaml=get_path_to_project("temp_test/charac_config") / "adc")
+        hndl = CharacterizationADC(path2config=get_path_to_project("temp_test/charac_config") / "adc")
         hndl.settings = set0
         path2folder = get_path_to_project("temp_test/files") / "adc_writer"
         with hndl.open_results(file_name="adc", settings=set0, folder_name=path2folder) as writer:

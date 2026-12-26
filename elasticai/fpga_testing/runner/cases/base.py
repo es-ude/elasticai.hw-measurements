@@ -7,7 +7,6 @@ from pathlib import Path
 from tqdm import tqdm
 
 from elasticai.fpga_testing import get_path_to_project
-from elasticai.fpga_testing._helper import YamlConfigHandler
 from elasticai.fpga_testing.definitions import ConfigurationDUT
 from elasticai.fpga_testing.runner.interface_runner import InterfaceRunner
 from elasticai.fpga_testing.verilog_protocol import VerilogProtocol
@@ -20,12 +19,10 @@ class ExperimentCase[Settings](ABC):
 
     Attributes:
         name:           Name of the case (used for the result folder and the result file)
-        config_label:   Name of the case in the file name of its settings
         passed:         Result of check() after run(), None if the case has no reference
     """
 
     name: str
-    config_label: str
     device: InterfaceRunner
     slot: int
     header: ConfigurationDUT
@@ -33,21 +30,17 @@ class ExperimentCase[Settings](ABC):
     settings: Settings
     passed: bool | None = None
 
-    def __init__(self, device: InterfaceRunner, slot: int) -> None:
-        """Reading the header of the DUT and loading the settings of the case
+    def __init__(self, device: InterfaceRunner, slot: int, settings: Settings | None = None) -> None:
+        """Reading the header of the DUT
         :param device:  Device with InterfaceRunner interface
         :param slot:    Slot of the DUT in TEST_ENVIRONMENT (Verilog)
+        :param settings: Settings of the case, None uses default_settings()
         """
         self.device = device
         self.slot = slot
         self.header = device.get_dut_config(slot)
         self.frames = device._protocol
-        default = self.default_settings()
-        self.settings = YamlConfigHandler(
-            default,
-            path2yaml=get_path_to_project("config"),
-            yaml_name=f"Config_{slot:03d}_{self.config_label}",
-        ).get_class(type(default))
+        self.settings = self.default_settings() if settings is None else settings
 
     @property
     def is_signed(self) -> bool:
@@ -56,8 +49,8 @@ class ExperimentCase[Settings](ABC):
 
     @abstractmethod
     def default_settings(self) -> Settings:
-        """Settings (dataclass), which are used if there is no settings file yet. Properties of the DUT do not
-        belong to them, they are read from the header of the running design
+        """Settings (dataclass), which are used if no others are handed over. Properties of the DUT do not belong
+        to them, they are read from the header of the running design
         :return:    Object with the default settings
         """
         ...

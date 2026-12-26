@@ -9,7 +9,7 @@ import numpy as np
 from tqdm import tqdm
 
 from elasticai.hw_measurements._helper.h5 import MeasurementWriter
-from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
+from elasticai.hw_measurements._helper.json import JsonHandler
 from elasticai.hw_measurements.charac.common import CharacterizationCommon, get_num_steps_in_range
 from elasticai.hw_measurements.plots import plot_transfer_function_metric, plot_transfer_function_norm
 from elasticai.hw_measurements.process.data import MetricCalculator
@@ -99,15 +99,15 @@ class CharacterizationADC(CharacterizationCommon):
     _logger: Logger
     _input_val: float
 
-    def __init__(self, path2yaml: Path = Path("config")) -> None:
+    def __init__(self, path2config: Path = Path("config")) -> None:
         """Class for handling the measurement routine for characterizing an Analog-Digital-Converter (ADC)
-        :param path2yaml:   Path to yaml config file
+        :param path2config: Path to the folder with the settings file (JSON)
         :return:            None
         """
         super().__init__()
         self._logger = getLogger(__name__)
-        self.settings = YamlConfigHandler(
-            yaml_template=DefaultSettingsADC, path2yaml=path2yaml, yaml_name="Config_TestADC"
+        self.settings = JsonHandler(
+            template=DefaultSettingsADC, path=path2config, file_name="Config_TestADC"
         ).get_class(SettingsADC)
 
     def run_test_transfer(

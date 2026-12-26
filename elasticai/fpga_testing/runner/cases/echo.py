@@ -38,7 +38,6 @@ class EchoCase(ExperimentCase[SettingsEcho]):
     """Sending a sinusoidal waveform and getting it back"""
 
     name = "echo"
-    config_label = "Echo"
 
     def default_settings(self) -> SettingsEcho:
         return DefaultSettingsEcho

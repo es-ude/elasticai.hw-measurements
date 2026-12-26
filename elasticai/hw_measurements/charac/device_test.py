@@ -132,10 +132,10 @@ class TestDevice(unittest.TestCase):
         set0.delta_steps = 0.5
         set0.num_rpt = 2
 
-        path2yaml = get_path_to_project("temp_test/charac_config") / "dev"
-        hndl = CharacterizationDevice(path2yaml=path2yaml)
-        self.assertTrue(path2yaml.exists())
-        self.assertTrue((path2yaml / "Config_TestDevice.yaml").exists())
+        path2config = get_path_to_project("temp_test/charac_config") / "dev"
+        hndl = CharacterizationDevice(path2config=path2config)
+        self.assertTrue(path2config.exists())
+        self.assertTrue((path2config / "Config_TestDevice.json").exists())
 
         hndl.settings = set0
         results = hndl.run_test_transfer(
@@ -166,7 +166,7 @@ class TestDevice(unittest.TestCase):
             set0.num_rpt = 2
             set0.sleep_sec = 0.0
             hndl = CharacterizationDevice(
-                path2yaml=get_path_to_project("temp_test/charac_config") / "dev"
+                path2config=get_path_to_project("temp_test/charac_config") / "dev"
             )
             hndl.settings = set0
 

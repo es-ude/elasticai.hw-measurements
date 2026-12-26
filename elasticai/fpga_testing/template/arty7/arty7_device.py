@@ -48,7 +48,7 @@ class _HandlerUSB(InterfaceHandler):
 
 class DeviceArty7(InterfaceRunner):
     def __init__(self, host: str = "auto") -> None:
-        """Test device for run_embedded_test(), which creates it with the host of the experiment settings
+        """Test device for run_embedded_test(), which creates it with its argument host
         :param host:                Name of the host
         """
         bitwidth_adr: int = 6

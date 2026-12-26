@@ -2,7 +2,6 @@ import unittest
 
 import numpy as np
 import pytest
-from scipy import signal
 
 from elasticai.hw_measurements import FrequencyResponse, get_path_to_project
 from elasticai.hw_measurements.process.data import (
@@ -10,6 +9,21 @@ from elasticai.hw_measurements.process.data import (
     do_fft,
     window_method,
 )
+
+
+def butterworth_response(
+    freq: np.ndarray, btype: str, corner: tuple[float, ...], order: int
+) -> np.ndarray:
+    """Complex frequency response of an ideal Butterworth filter with the corner frequencies [Hz]"""
+    if btype in ("low", "high"):
+        s_low = 1j * freq / corner[0]
+    else:
+        s_low = 1j * (freq**2 - corner[0] * corner[1]) / (freq * (corner[1] - corner[0]))
+    if btype in ("high", "bandstop"):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s_low = 1 / s_low
+    poles = np.exp(1j * np.pi * (2 * np.arange(1, order + 1) + order - 1) / (2 * order))
+    return 1 / np.prod(s_low[:, np.newaxis] - poles, axis=1)
 
 
 @pytest.mark.parametrize(
@@ -30,15 +44,11 @@ def test_hamming_matches_numpy_reference():
     np.testing.assert_array_equal(window_method(32, "hamming"), np.hamming(32))
 
 
-def test_guassian_matches_scipy_reference():
-    try:
-        from scipy.signal.windows import gaussian
-    except ImportError:
-        from scipy.signal import gaussian
-
-    window_size = 32
-    expected = gaussian(window_size, int(0.16 * window_size), sym=True)
-    np.testing.assert_array_equal(window_method(window_size, "gaussian"), expected)
+def test_gaussian_is_symmetric_with_maximum_in_the_middle():
+    window = window_method(33, "gaussian")
+    assert window[16] == 1.0
+    assert window[16 + 5] == pytest.approx(np.exp(-0.5))  # Standard deviation: int(0.16 * 33) = 5
+    np.testing.assert_array_equal(window, window[::-1])
 
 
 def test_invalid_method_raises_value_error():
@@ -141,19 +151,18 @@ class TestDataAnalysis(unittest.TestCase):
         np.testing.assert_allclose(inl_base, inl_other, atol=1e-12)
 
     @staticmethod
-    def _filter_response(btype: str, wn, order: int = 2, noise_db: float = 0.0) -> FrequencyResponse:
+    def _filter_response(
+        btype: str, corner: tuple[float, ...], order: int = 2, noise_db: float = 0.0
+    ) -> FrequencyResponse:
         freq = np.logspace(0, 5, 501)
-        b, a = signal.butter(order, wn, btype=btype, analog=True)
-        _, h = signal.freqs(b, a, worN=2 * np.pi * freq)
+        h = butterworth_response(freq, btype, corner, order)
         gain = 20 * np.log10(np.abs(h))
         if noise_db:
             gain = gain + np.random.default_rng(1).normal(0.0, noise_db, gain.size)
         return FrequencyResponse(freq=freq, gain=gain, phase=np.rad2deg(np.angle(h)))
 
     def test_filter_lowpass(self):
-        feat = self.hndl.calculate_filter_characteristics(
-            self._filter_response("low", 2 * np.pi * 1e3, order=2)
-        )
+        feat = self.hndl.calculate_filter_characteristics(self._filter_response("low", (1e3,), order=2))
         assert feat.filter_type == "lowpass"
         assert feat.gain_passband == pytest.approx(0.0, abs=0.01)
         assert feat.corner_freqs == pytest.approx((1e3,), rel=0.01)
@@ -163,9 +172,7 @@ class TestDataAnalysis(unittest.TestCase):
         assert feat.order == pytest.approx(2.0, abs=0.1)
 
     def test_filter_highpass(self):
-        feat = self.hndl.calculate_filter_characteristics(
-            self._filter_response("high", 2 * np.pi * 1e3, order=3)
-        )
+        feat = self.hndl.calculate_filter_characteristics(self._filter_response("high", (1e3,), order=3))
         assert feat.filter_type == "highpass"
         assert feat.corner_freqs == pytest.approx((1e3,), rel=0.01)
         assert feat.bandwidth is None
@@ -175,7 +182,7 @@ class TestDataAnalysis(unittest.TestCase):
 
     def test_filter_bandpass(self):
         feat = self.hndl.calculate_filter_characteristics(
-            self._filter_response("band", [2 * np.pi * 1e3, 2 * np.pi * 4e3], order=2)
+            self._filter_response("band", (1e3, 4e3), order=2)
         )
         assert feat.filter_type == "bandpass"
         assert feat.corner_freqs == pytest.approx((1e3, 4e3), rel=0.02)
@@ -186,7 +193,7 @@ class TestDataAnalysis(unittest.TestCase):
 
     def test_filter_bandstop(self):
         feat = self.hndl.calculate_filter_characteristics(
-            self._filter_response("bandstop", [2 * np.pi * 1e3, 2 * np.pi * 4e3], order=2)
+            self._filter_response("bandstop", (1e3, 4e3), order=2)
         )
         assert feat.filter_type == "bandstop"
         assert feat.corner_freqs == pytest.approx((1e3, 4e3), rel=0.02)
@@ -201,13 +208,13 @@ class TestDataAnalysis(unittest.TestCase):
         assert feat.corner_freqs == ()
 
     def test_filter_lowpass_with_noise_and_reference_gain(self):
-        data = self._filter_response("low", 2 * np.pi * 1e3, order=2, noise_db=0.1)
+        data = self._filter_response("low", (1e3,), order=2, noise_db=0.1)
         feat = self.hndl.calculate_filter_characteristics(data, gain_passband=0.0)
         assert feat.corner_freqs == pytest.approx((1e3,), rel=0.03)
         assert feat.order == pytest.approx(2.0, abs=0.2)
 
     def test_filter_gain_passband_of_amplifying_filter(self):
-        data = self._filter_response("low", 2 * np.pi * 1e3, order=2)
+        data = self._filter_response("low", (1e3,), order=2)
         data = FrequencyResponse(freq=data.freq, gain=data.gain + 20.0, phase=data.phase)
         feat = self.hndl.calculate_filter_characteristics(data)
         assert feat.gain_passband == pytest.approx(20.0, abs=0.01)
@@ -215,8 +222,7 @@ class TestDataAnalysis(unittest.TestCase):
 
     def test_filter_sweep_without_stopband_is_allpass(self):
         freq = np.logspace(0, 2, 50)
-        b, a = signal.butter(2, 2 * np.pi * 1e3, btype="low", analog=True)
-        _, h = signal.freqs(b, a, worN=2 * np.pi * freq)
+        h = butterworth_response(freq, "low", (1e3,), order=2)
         data = FrequencyResponse(freq=freq, gain=20 * np.log10(np.abs(h)), phase=np.angle(h, deg=True))
         assert self.hndl.calculate_filter_characteristics(data).filter_type == "allpass"
 

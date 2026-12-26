@@ -3,7 +3,11 @@ This Python package provides APIs for handling the measurement devices within th
 This is also part of the elastic AI ecosystem for deploying deep learning techniques on heterogeneous platform (MCU+FPGA/ASIC). 
 
 ## Using the package release in other Repos
-Just adding this repo in the pyproject.toml file as dependencies by listing the git path. A detailed example is given in this [Python file](example/data_analysis.py).
+The package is not on PyPI, it is added from GitHub:
+```bash
+uv add "elasticai-hw-measurements @ git+https://github.com/es-ude/elastic-ai.hw-measurements.git"
+```
+An example is given in this [Python file](example/data_analysis.py).
 
 The base package covers the FPGA testing and the data processing. Three extras add the rest:
 
@@ -13,9 +17,13 @@ The base package covers the FPGA testing and the data processing. Three extras a
 | `simulation`  | the cocotb simulation (`elasticai.fpga_testing.simulation`, `cocotb`)   |
 | `hardware`    | building the bitstream in the hardware tests (`fpga-build-tools`)       |
 
-```toml
-dependencies = ["elasticai-hw-measurements[instruments,simulation]"]
+```bash
+uv add "elasticai-hw-measurements[instruments,simulation] @ git+https://github.com/es-ude/elastic-ai.hw-measurements.git"
 ```
+A fixed version is used with the tag at the end of the address (e.g. `.git@v0.7.3`), a newer one is loaded with
+`uv lock --upgrade-package elasticai-hw-measurements` and `uv sync`.
+
+The next step is the README of the sub-package, see [Structure](#structure).
 
 ## Installation
 ### Python for Developing

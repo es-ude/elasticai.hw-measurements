@@ -25,7 +25,7 @@ and test it on the device. It is part of the elasticAI ecosystem for deploying d
 - [Tests of this repository](#tests-of-this-repository)
 
 ## Installation
-The tools for building the bitstreams are provided by `devenv shell` (see `fpga.nix`), which checks if they are installed:
+Install the package from GitHub, see the [main README](../../README.md#using-the-package-release-in-other-repos). The tools for building the bitstreams are provided by `devenv shell` (see `fpga.nix`), which checks if they are installed:
 - Lattice and CologneChip: OSS CAD Suite, installed with the command `download_oss_cad`
 - AMD: openXC7, installed by Nix
 
@@ -56,7 +56,8 @@ make bitstream                          # in the devenv shell
 Then write the bitstream into the flash and start the [host file](#host-files-of-the-boards).
 
 ## Creating a design
-The files are copied into the project folder (the one with the `pyproject.toml`):
+The files are copied into the project folder (the one with the `pyproject.toml`). Use one project folder for each board,
+otherwise the files are mixed. A further call overwrites the files of the design:
 
 | Function | Creates |
 |----------|---------|
@@ -104,9 +105,8 @@ run_cocotb_sim(
 
 ### Host files of the boards
 The host file (see [Supported boards](#supported-boards)) contains the device class of the board and starts the tests.
-For the env5 and env6-mini, it needs the package `api` of the runtime. Run it in the folder `2_api` of the runtime:
-`uv run python ../1_fpga/env6_mini_device.py`. Requirements:
-- This package is installed there (`uv add elasticai-hw-measurements`)
+For the env5 and env6-mini, it needs the package `api` of the runtime. Run it in the folder `2_api` of the runtime, whose
+environment already contains this package: `uv run python ../1_fpga/env6_mini_device.py`. Requirements:
 - The firmware is built with FPGA support and `DeviceAPI` declares the FPGA (`_has_fpga = True`)
 - The bitstream is in the flash of the FPGA (written with `FlashFPGA` of the runtime)
 

@@ -117,16 +117,15 @@ from elasticai.fpga_testing.definitions import ConfigurationID
 
 
 @dataclass
-class NetworkSettings:  # saved in config/Config_<slot>_Network.yaml
+class NetworkSettings:
     timeout: float = 1.0
 
 
 class NetworkCase(ExperimentCase[NetworkSettings]):
     name = "network"  # name of the result folder and file
-    config_label = "Network"  # name of the settings file
 
-    def __init__(self, device, slot, samples, reference):
-        super().__init__(device, slot)
+    def __init__(self, device, slot, samples, reference, settings=None):
+        super().__init__(device, slot, settings)
         self.samples = samples
         self.reference = reference
 
@@ -165,7 +164,8 @@ run_embedded_test(
 
 - `samples` and `reference` are lists with the integer values of each run. `partial` hands them over, as `run_embedded_test`
   only passes `device` and `slot`.
-- Types in `cases` are always tested, they need no entry in `selected_dut` of `config/Config_Exp.yaml`.
+- Types in `cases` are always tested, they need no entry in `selected_dut`.
+- Other settings are handed over in the same way: `partial(NetworkCase, ..., settings=NetworkSettings(timeout=5.0))`.
 - For a preprocessor use `ConfigurationID.Preprocessor` in the same way.
 
 ## Job manager

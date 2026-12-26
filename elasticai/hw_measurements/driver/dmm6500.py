@@ -1,10 +1,10 @@
 from logging import Logger, getLogger
+from platform import system
 from time import sleep
 
 import pyvisa
-from serial.tools import list_ports
 
-from .scan_instruments import scan_instruments
+from .scan_instruments import find_usb_devices, scan_instruments
 
 
 class DriverDMM6500:
@@ -70,23 +70,8 @@ class DriverDMM6500:
         return self._usb_pid
 
     def scan_com_name(self) -> list:
-        """Returning the COM Port name of the addressable devices"""
-        available_coms = list_ports.comports()
-        list_right_com = [
-            port.device
-            for port in available_coms
-            if port.vid == self._usb_vid and port.pid == self._usb_pid
-        ]
-        if len(list_right_com) == 0:
-            errmsg = "\n".join(
-                [f"{port.usb_description()} {port.device} {port.usb_info()}" for port in available_coms]
-            )
-            raise ConnectionError(
-                f"No COM Port with right USB found - Please adapt the VID and PID values from "
-                f"available COM ports:\n{errmsg}"
-            )
-        self._logger.debug(f"Found {len(list_right_com)} COM ports available")
-        return list_right_com
+        """Returning the VISA resource names of the addressable devices (USB and COM port)"""
+        return find_usb_devices(self._usb_vid, self._usb_pid)
 
     def serial_open(self, do_reset: bool = False, do_beep: bool = True) -> None:
         """Open the serial connection to device
@@ -95,7 +80,7 @@ class DriverDMM6500:
         :return:            None
         """
         list_dev = scan_instruments(self)
-        rm = pyvisa.ResourceManager("@py")
+        rm = pyvisa.ResourceManager("@py" if system() == "Linux" else "")
 
         # --- Checking if device address is right
         for inst_name in list_dev:

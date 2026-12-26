@@ -342,7 +342,7 @@ class DriverRTM3004(DriverMXO4X):
         Returns:
             True if trigger mode is invalid
         """
-        if mode := mode.upper() not in ("AUTO", "NORM", "NORMAL"):
+        if (mode := mode.upper()) not in ("AUTO", "NORM", "NORMAL"):
             return True
         self.__write_to_dev(f"TRIG:A:MODE {mode}")
         return False
@@ -354,7 +354,7 @@ class DriverRTM3004(DriverMXO4X):
         Returns:
             True if trigger mode is invalid
         """
-        if mode := mode.upper() not in ("DELAY", "EVENT"):
+        if (mode := mode.upper()) not in ("DELAY", "EVENT"):
             return True
         self.__write_to_dev(f"TRIG:B:MODE {mode}")
         return False
@@ -389,7 +389,7 @@ class DriverRTM3004(DriverMXO4X):
         Returns:
             None
         """
-        delay = self.__clamp(20e-9, delay, 6.871946854)
+        delay = self._clamp(20e-9, delay, 6.871946854)
         self.__write_to_dev(f"TRIG:B:DEL {delay}")
 
     def trig_b_trigger_count(self, count: int) -> None:
@@ -399,7 +399,7 @@ class DriverRTM3004(DriverMXO4X):
         Returns:
             None
         """
-        count = self.__clamp(1, count, 65535)
+        count = self._clamp(1, count, 65535)
         self.__write_to_dev(f"TRIG:B:EVEN:COUNT {count}")
 
     def trig_find_level(self) -> None:
@@ -456,7 +456,7 @@ class DriverRTM3004(DriverMXO4X):
         Returns:
             True if coupling mode is invalid
         """
-        if coupling := coupling.upper() not in ("AC", "DC", "LFR"):
+        if (coupling := coupling.upper()) not in ("AC", "DC", "LFR"):
             return True
         self.__write_to_dev(f"TRIG:A:EDGE:COUP {coupling}")
         return False

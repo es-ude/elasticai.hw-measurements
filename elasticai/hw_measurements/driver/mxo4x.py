@@ -4,11 +4,10 @@ from time import sleep, strftime
 
 import pyvisa
 from RsInstrument import RsInstrument
-from serial.tools import list_ports
 
 from elasticai.hw_measurements.units import MHz, Threeway, mHz
 
-from .scan_instruments import scan_instruments
+from .scan_instruments import find_usb_devices, scan_instruments
 
 
 class DriverMXO4X:
@@ -76,7 +75,7 @@ class DriverMXO4X:
         """
         try:
             text_out = ""  # default value needed, else variable may never be assigned!
-            text_out = self.SerialDevice.query(order)
+            text_out = self.SerialDevice.query(order).strip("\0\r\n ")
         except Exception as e:
             self._cmd_stack.append((order, f"FAILED - {e} - {text_out}"))
             raise e
@@ -136,7 +135,7 @@ class DriverMXO4X:
         else:
             return logic_group
 
-    def __clamp(self, x, y, z):
+    def _clamp(self, x, y, z):
         return min(max(x, y), z)
 
     def __suspend_timeout(self, timeout):
@@ -181,23 +180,8 @@ class DriverMXO4X:
         return self._usb_pid
 
     def scan_com_name(self) -> list:
-        """Returning the COM Port name of the addressable devices"""
-        available_coms = list_ports.comports()
-        list_right_com = [
-            port.device
-            for port in available_coms
-            if port.vid == self._usb_vid and port.pid == self._usb_pid
-        ]
-        if len(list_right_com) == 0:
-            errmsg = "\n".join(
-                [f"{port.usb_description()} {port.device} {port.usb_info()}" for port in available_coms]
-            )
-            raise ConnectionError(
-                f"No COM Port with right USB found - Please adapt the VID and PID values from "
-                f"available COM ports:\n{errmsg}"
-            )
-        self._logger.debug(f"Found {len(list_right_com)} COM ports available")
-        return list_right_com
+        """Returning the VISA resource names of the addressable devices (USB and COM port)"""
+        return find_usb_devices(self._usb_vid, self._usb_pid)
 
     def serial_open(self, do_reset=False) -> None:
         """Open the serial connection to device if it is found
@@ -772,7 +756,7 @@ class DriverMXO4X:
         Returns:
             None
         """
-        delay = self.__clamp(0, delay, 50)
+        delay = self._clamp(0, delay, 50)
         self.__write_to_dev(f"TRIG:MEV:SEQ1:DEL {delay}")
 
     def trig_b_trigger_count(self, count: int) -> None:
@@ -782,7 +766,7 @@ class DriverMXO4X:
         Returns:
             None
         """
-        count = self.__clamp(1, count, (1 << 31) - 1)
+        count = self._clamp(1, count, (1 << 31) - 1)
         self.__write_to_dev(f"TRIG:MEV:SEQ1:COUN {count}")
 
     def trig_toggle_reset_event(self, state: bool) -> None:
@@ -810,7 +794,7 @@ class DriverMXO4X:
         Returns:
             None
         """
-        timeout = self.__clamp(0, timeout, 50)
+        timeout = self._clamp(0, timeout, 50)
         self.__write_to_dev(f"TRIG:MEV:SEQ:RES:TIM:TIME {timeout}")
 
     def trig_sequence_type(self, type: str) -> bool:
@@ -843,7 +827,7 @@ class DriverMXO4X:
         """
         if channel not in (1, 2, 3, 4) or event not in (1, 2, 3):
             return True
-        level = self.__clamp(-10, level, 10)
+        level = self._clamp(-10, level, 10)
         self.__write_to_dev(f"TRIG:EVEN{event}:LEV{channel} {level:.3f}")
         return False
 
@@ -878,7 +862,7 @@ class DriverMXO4X:
         Returns:
             None
         """
-        level = self.__clamp(-5, level, 5)
+        level = self._clamp(-5, level, 5)
         self.__write_to_dev(f"TRIG:ANED:LEV {level}")
 
     def trig_edge_coupling(self, coupling: str) -> bool:
@@ -1014,7 +998,7 @@ class DriverMXO4X:
         Returns:
             None
         """
-        time = self.__clamp(-1e26, time, 1e26)
+        time = self._clamp(-1e26, time, 1e26)
         self.__write_to_dev(f"EXP:WAV:STAR {time:.2f}")
 
     def export_manual_stop(self, time: float) -> None:
@@ -1025,7 +1009,7 @@ class DriverMXO4X:
         Returns:
             None
         """
-        time = self.__clamp(-1e26, time, 1e26)
+        time = self._clamp(-1e26, time, 1e26)
         self.__write_to_dev(f"EXP:WAV:STOP {time:.2f}")
 
     def export_save(self) -> None:
@@ -1126,7 +1110,7 @@ class DriverMXO4X:
             None
         """
         self.fra_enter()
-        freq = self.__clamp(10 * mHz, freq, 100 * MHz)
+        freq = self._clamp(10 * mHz, freq, 100 * MHz)
         self.__write_to_dev(f"FRAN:FREQ:STAR {freq:.2f}")
 
     def fra_freq_stop(self, freq: float) -> None:
@@ -1137,7 +1121,7 @@ class DriverMXO4X:
             None
         """
         self.fra_enter()
-        freq = self.__clamp(10 * mHz, freq, 100 * MHz)
+        freq = self._clamp(10 * mHz, freq, 100 * MHz)
         self.__write_to_dev(f"FRAN:FREQ:STOP {freq:.2f}")
 
     def fra_run(self) -> None:
@@ -1170,7 +1154,7 @@ class DriverMXO4X:
         return False
 
     def fra_generator_amplitude(self, amplitude: float) -> None:
-        self.__clamp(0.01, amplitude, 12)
+        self._clamp(0.01, amplitude, 12)
         self.__write_to_dev(f"FRAN:GEN:AMPL {amplitude:.2f}")
 
     def fra_input_channel(self, channel: int) -> bool:

@@ -15,7 +15,7 @@ from elasticai.fpga_testing import InterfaceRunner, run_embedded_test, start_fpg
 
 class DeviceEnv5(InterfaceRunner):
     def __init__(self, host: str = "auto") -> None:
-        """Test device for run_embedded_test(), which creates it with the host of the experiment settings.
+        """Test device for run_embedded_test(), which creates it with its argument host.
         Connecting to the MCU, powering the FPGA and starting it with the bitstream from its flash
         :param host:                Name of the host, "auto" searches the device
         """

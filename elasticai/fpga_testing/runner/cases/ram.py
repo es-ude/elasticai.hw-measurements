@@ -21,7 +21,6 @@ class RamCase(ExperimentCase[SettingsRam]):
     """Writing random values into the RAM and reading them back"""
 
     name = "ram"
-    config_label = "RAM"
     _data_written: np.ndarray
 
     def default_settings(self) -> SettingsRam:

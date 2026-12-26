@@ -26,7 +26,6 @@ class MultCase(ExperimentCase[SettingsMult]):
     """Testing SKELETON_MULT with all input combinations"""
 
     name = "mult"
-    config_label = "Mult"
 
     def default_settings(self) -> SettingsMult:
         return DefaultSettingsMult
@@ -90,7 +89,6 @@ class MacCase(ExperimentCase[SettingsMac]):
     """Testing SKELETON_MAC with random values. Its inputs are the bias, the data and the weights"""
 
     name = "mac"
-    config_label = "MAC"
 
     def default_settings(self) -> SettingsMac:
         return DefaultSettingsMac

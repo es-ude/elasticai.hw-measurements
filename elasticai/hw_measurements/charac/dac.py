@@ -9,7 +9,7 @@ import numpy as np
 from tqdm import tqdm
 
 from elasticai.hw_measurements._helper.h5 import MeasurementWriter
-from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
+from elasticai.hw_measurements._helper.json import JsonHandler
 from elasticai.hw_measurements.charac.common import CharacterizationCommon
 from elasticai.hw_measurements.plots import plot_transfer_function_metric, plot_transfer_function_norm
 from elasticai.hw_measurements.process.data import MetricCalculator
@@ -84,15 +84,15 @@ class CharacterizationDAC(CharacterizationCommon):
     _input_val: int
     _logger: Logger
 
-    def __init__(self, path2yaml: Path = Path("config")) -> None:
+    def __init__(self, path2config: Path = Path("config")) -> None:
         """Class for handling the measurement routine for characterizing a Digital-Analog-Converter (DAC)
-        :param path2yaml:   Path to yaml config file
+        :param path2config: Path to the folder with the settings file (JSON)
         :return:            None
         """
         super().__init__()
         self._logger = getLogger(__name__)
-        self.settings = YamlConfigHandler(
-            yaml_template=DefaultSettingsDAC, path2yaml=path2yaml, yaml_name="Config_TestDAC"
+        self.settings = JsonHandler(
+            template=DefaultSettingsDAC, path=path2config, file_name="Config_TestDAC"
         ).get_class(SettingsDAC)
 
     def run_test_dac_transfer(

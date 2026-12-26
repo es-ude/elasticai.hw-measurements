@@ -369,7 +369,6 @@ dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pyserial" },
-    { name = "pyyaml" },
     { name = "tqdm" },
 ]
 
@@ -426,7 +425,6 @@ requires-dist = [
     { name = "pyserial", specifier = ">=3.5" },
     { name = "pyvisa", marker = "extra == 'instruments'", specifier = ">=1.14.1" },
     { name = "pyvisa-py", marker = "extra == 'instruments'", specifier = ">=0.7.2" },
-    { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "rsinstrument", marker = "extra == 'instruments'", specifier = ">=1.90.0" },
     { name = "tqdm", specifier = ">=4.67.1" },
 ]

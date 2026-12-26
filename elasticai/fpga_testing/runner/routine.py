@@ -1,9 +1,6 @@
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 
-from elasticai.fpga_testing import get_path_to_project
-from elasticai.fpga_testing._helper import YamlConfigHandler
 from elasticai.fpga_testing.definitions import ConfigurationID
 from elasticai.fpga_testing.runner.cases import (
     EchoCase,
@@ -24,60 +21,43 @@ CASES: dict[ConfigurationID, type[ExperimentCase]] = {
 }
 
 
-@dataclass(frozen=True)
-class ExperimentSettings:
-    """Class for handling the experiment
-    Attributes:
-        host:           Name of the host (e.g. COM port), "auto" searches the device
-        selected_dut:   List with the DUT types (ConfigurationID) for testing
-    """
-
-    host: str
-    selected_dut: list
-
-
-DefaultSettingsExp = ExperimentSettings(
-    host="auto",
-    selected_dut=[int(dut_type) for dut_type in CASES],
-)
-
-
 def run_embedded_test(
     device: Callable[..., InterfaceRunner],
-    settings: ExperimentSettings = DefaultSettingsExp,
+    host: str = "auto",
+    selected_dut: Collection[int] | None = None,
     show_plots: bool = True,
     cases: Mapping[int, Callable[..., ExperimentCase]] | None = None,
 ) -> list[Path]:
-    """Function for running the on-device test cases of all DUTs on the device with a selected type
+    """Function for running the on-device test cases of the DUTs on the device
     :param device:              Device class (or function), which is called with host and returns the device
-    :param settings:            ExperimentSettings object (used, if there is no settings file yet)
+    :param host:                Name of the host (e.g. COM port), "auto" searches the device
+    :param selected_dut:        DUT types (ConfigurationID) for testing. None tests all DUTs with a test case, the others are
+                                skipped with a message
     :param show_plots:          If true, showing and blocking the results
     :param cases:               Own test cases for DUT types (class or function, called with device and slot). They are
                                 always run and replace the case of this package for the same type
     :return:                    List with Path to actual test saving folder
     """
-    settings = YamlConfigHandler(
-        yaml_template=settings,
-        path2yaml=get_path_to_project("config"),
-        yaml_name="Config_Exp",
-    ).get_class(ExperimentSettings)
-    dut = device(host=settings.host)
+    dut = device(host=host)
 
     cases = dict(cases or {})
     available: dict[int, Callable[..., ExperimentCase]] = {**CASES, **cases}
     # The slot selects the skeleton in Verilog, its type (from the header) selects the test case
-    selected = [
-        (slot, config.dut_type)
-        for slot, config in dut.get_dut_configs().items()
-        if config.dut_type in settings.selected_dut or config.dut_type in cases
-    ]
-    for _, dut_type in selected:
-        if dut_type == ConfigurationID.Nothing:
-            raise ValueError("This testcase uses no structure - It is just disabling the environment")
-        if dut_type not in available:
-            raise NotImplementedError(
-                f"No test case for DUT type {dut_type} ({ConfigurationID(dut_type).name}) available, add it with cases"
-            )
+    selected = list()
+    for slot, config in dut.get_dut_configs().items():
+        dut_type = config.dut_type
+        if selected_dut is not None and dut_type not in selected_dut and dut_type not in cases:
+            continue
+        if dut_type in available:
+            selected.append((slot, dut_type))
+            continue
+
+        message = (
+            f"No test case for DUT type {dut_type} ({ConfigurationID(dut_type).name}) in slot {slot}"
+        )
+        if selected_dut is not None:
+            raise NotImplementedError(f"{message}, add it with cases")
+        print(f"{message}, it is skipped")
 
     list_paths = list()
     for idx, (slot, dut_type) in enumerate(selected):

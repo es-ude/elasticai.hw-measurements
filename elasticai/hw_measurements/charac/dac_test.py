@@ -97,10 +97,10 @@ class TestDAC(unittest.TestCase):
         set0.num_steps = 16
         set0.num_rpt = 2
 
-        path2yaml = get_path_to_project("temp_test/charac_config") / "dac"
-        hndl = CharacterizationDAC(path2yaml=path2yaml)
-        self.assertTrue(path2yaml.exists())
-        self.assertTrue((path2yaml / "Config_TestDAC.yaml").exists())
+        path2config = get_path_to_project("temp_test/charac_config") / "dac"
+        hndl = CharacterizationDAC(path2config=path2config)
+        self.assertTrue(path2config.exists())
+        self.assertTrue((path2config / "Config_TestDAC.json").exists())
 
         hndl.settings = set0
         results = hndl.run_test_dac_transfer(
@@ -119,7 +119,7 @@ class TestDAC(unittest.TestCase):
         set0.num_rpt = 2
         set0.dac_chnl = [0, 1]
 
-        hndl = CharacterizationDAC(path2yaml=get_path_to_project("temp_test/charac_config") / "dac")
+        hndl = CharacterizationDAC(path2config=get_path_to_project("temp_test/charac_config") / "dac")
         hndl.settings = set0
         path2folder = get_path_to_project("temp_test/files") / "dac_writer"
         with hndl.open_results(file_name="dac", settings=set0, folder_name=path2folder) as writer:

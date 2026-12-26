@@ -7,7 +7,7 @@ from time import sleep
 import numpy as np
 from tqdm import tqdm
 
-from elasticai.hw_measurements._helper.yaml import YamlConfigHandler
+from elasticai.hw_measurements._helper.json import JsonHandler
 from elasticai.hw_measurements.charac.common import CharacterizationCommon, get_num_steps_in_range
 
 
@@ -111,12 +111,12 @@ class CharacterizationDevice(CharacterizationCommon):
     _input_val: float
     _logger: Logger
 
-    def __init__(self, path2yaml: Path = Path("config")) -> None:
+    def __init__(self, path2config: Path = Path("config")) -> None:
         """Class for handling the measurement routine for characterizing an electrical device"""
         super().__init__()
         self._logger = getLogger(__name__)
-        self.settings = YamlConfigHandler(
-            yaml_template=DefaultSettingsDevice, path2yaml=path2yaml, yaml_name="Config_TestDevice"
+        self.settings = JsonHandler(
+            template=DefaultSettingsDevice, path=path2config, file_name="Config_TestDevice"
         ).get_class(SettingsDevice)
 
     def run_test_transfer(self, func_stim, func_daq, func_sens, func_resp, func_beep) -> dict:

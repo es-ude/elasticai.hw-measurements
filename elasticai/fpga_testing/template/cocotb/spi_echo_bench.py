@@ -35,14 +35,13 @@ async def top_module(dut):
     await spi_transmission(dut, frame(CMD_CNTL, ADR_LED_SET, 1))
     assert led_is_on(dut)
 
-    await spi_transmission(dut, frame(CMD_CNTL, ADR_SELECT_DUT, 0b10))
+    await spi_transmission(dut, frame(CMD_CNTL, ADR_SELECT_DUT, 0))
 
     for _ in range(NUM_TESTS):
         data_tx = random.getrandbits(bits[2])
 
         await spi_transmission(dut, frame(CMD_WRITE, 0, data_tx))
         await spi_transmission(dut, frame(CMD_CNTL, ADR_START, 0))
-        assert int(dut.dut_rdy.value) == 1
 
         await spi_transmission(dut, frame(CMD_READ, 0, 0))
         frame_rx = await spi_transmission(dut, frame(CMD_READ, 0, 0))

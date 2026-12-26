@@ -87,7 +87,7 @@ def test_get_dut_config_keeps_open_connection() -> None:
 
 
 def test_get_dut_configs_returns_the_used_slots() -> None:
-    assert list(DummyRunner().get_dut_configs()) == [1]
+    assert list(DummyRunner().get_dut_configs()) == [0]
 
 
 def test_do_reset_uses_the_reset_of_the_board() -> None:
@@ -161,5 +161,5 @@ def test_start_stop_and_write_data() -> None:
     dut.start()
     dut.stop()
     protocol = dut._protocol
-    select, deselect = protocol.select_dut(3), protocol.select_dut(0)
+    select, deselect = protocol.select_dut(3), protocol.select_dut(63)
     assert handler.sent == select + protocol.write(0, 0xFFFF) + protocol.trigger() + deselect + select

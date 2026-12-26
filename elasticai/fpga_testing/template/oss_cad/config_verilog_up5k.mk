@@ -8,7 +8,7 @@ $(BUILD_OUT)/synth/$(TOP).json $(BUILD_OUT)/synth/$(TOP).v: $(VLOG_SRC) $(VLOG_H
 	$(LINK_MEM)
 	cd $(BUILD_OUT)/synth && yosys \
 	    -qql $(BUILD_OUT)/synth/$(TOP).log \
-	    -p 'read_verilog -sv $(INCLUDE_FLAGS) $(VLOG_SRC); hierarchy -top $(TOP); synth_ice40 -top $(TOP); tee -o $(BUILD_OUT)/$(TOP)_util_sync.rpt stat -width; write_json $(BUILD_OUT)/synth/$(TOP).json; write_verilog $(BUILD_OUT)/synth/$(TOP).v;'
+	    -p 'read_verilog -sv -noautowire $(INCLUDE_FLAGS) $(VLOG_SRC); hierarchy -top $(TOP); synth_ice40 -top $(TOP); tee -o $(BUILD_OUT)/$(TOP)_util_sync.rpt stat -width; write_json $(BUILD_OUT)/synth/$(TOP).json; write_verilog $(BUILD_OUT)/synth/$(TOP).v;'
 
 
 .PHONY: bitstream

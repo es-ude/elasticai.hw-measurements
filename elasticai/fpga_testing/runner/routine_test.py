@@ -25,7 +25,7 @@ def test_types_without_case(capsys, dut_type: ConfigurationID) -> None:
     dut.set_dut_mode(dut, dut_type)
 
     assert run_embedded_test(device=dut, show_plots=False) == []
-    assert f"({dut_type.name}) in slot 1, it is skipped" in capsys.readouterr().out
+    assert f"({dut_type.name}) in slot 0, it is skipped" in capsys.readouterr().out
     with pytest.raises(NotImplementedError, match=f"{dut_type.name}.*cases"):
         run_embedded_test(device=dut, selected_dut=[dut_type], show_plots=False)
 
@@ -68,7 +68,7 @@ class TwoSlotRunner(DummyRunner):
         return ConfigurationDUT(
             bitwidth_input=8,
             bitwidth_output=8,
-            dut_type={1: ConfigurationID.Echo, 2: ConfigurationID.Filters}.get(num_target, 0),
+            dut_type={0: ConfigurationID.Echo, 1: ConfigurationID.Filters}.get(num_target, 0),
             num_duts=2,
             num_inputs=1,
             num_outputs=1,
@@ -88,9 +88,9 @@ def test_slot_of_the_selected_type_is_used(monkeypatch) -> None:
     monkeypatch.setitem(routine.CASES, ConfigurationID.Filters, RecordingCase)
     monkeypatch.setitem(routine.CASES, ConfigurationID.Echo, RecordingCase)
     run_embedded_test(device=TwoSlotRunner, show_plots=False)
-    assert used_slots == [1, 2]
+    assert used_slots == [0, 1]
     run_embedded_test(device=TwoSlotRunner, selected_dut=[ConfigurationID.Filters], show_plots=False)
-    assert used_slots == [1, 2, 2]
+    assert used_slots == [0, 1, 1]
 
 
 def test_host_is_handed_over() -> None:
@@ -148,7 +148,7 @@ def test_own_case_with_further_data(capsys) -> None:
     assert list(data["data_out"]) == [2, 4]
     assert data["clock_cycles"] == 0
     assert data["passed"]
-    assert "own (slot 1): passed" in capsys.readouterr().out
+    assert "own (slot 0): passed" in capsys.readouterr().out
 
 
 def test_own_settings_of_a_case() -> None:

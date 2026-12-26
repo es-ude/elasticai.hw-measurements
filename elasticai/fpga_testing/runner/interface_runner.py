@@ -4,7 +4,7 @@ from time import monotonic, time_ns
 
 from elasticai.fpga_testing.definitions import ConfigurationDUT, StatusDUT
 from elasticai.fpga_testing.interface_handler import InterfaceHandler
-from elasticai.fpga_testing.verilog_protocol import VerilogProtocol
+from elasticai.fpga_testing.verilog_protocol import SLOT_WITHOUT_DUT, VerilogProtocol
 
 
 class InterfaceRunner:
@@ -77,14 +77,14 @@ class InterfaceRunner:
 
     def get_dut_configs(self) -> dict[int | str, ConfigurationDUT]:
         """Loading the header information of each implemented test device (skeleton) on target device
-        :returns:   Dict with the slot (1 to number of DUTs, slot 0 is empty) and its ConfigurationDUT
+        :returns:   Dict with the slot (from 0) and its ConfigurationDUT
         """
         with self._connected():
             num_duts = self.get_dut_config(0).num_duts
-            return {slot: self.get_dut_config(slot) for slot in range(1, num_duts + 1)}
+            return {slot: self.get_dut_config(slot) for slot in range(num_duts)}
 
     def do_reset(self) -> None:
-        """Resetting the logic of the FPGA. Afterwards no DUT is selected
+        """Resetting the logic of the FPGA. Afterwards the first DUT is selected
         :return:    None
         :raises NotImplementedError:   If the board has no reset line (e.g. Arty A7 over UART)
         """
@@ -111,7 +111,7 @@ class InterfaceRunner:
         :return:        None
         """
         slot = self._slot
-        self.select_device_for_testing(0)
+        self.select_device_for_testing(SLOT_WITHOUT_DUT)
         self.select_device_for_testing(slot)
 
     def get_status(self) -> StatusDUT:

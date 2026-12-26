@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 VERILOG_SUFFIXES = (".v", ".sv")
-# Types of the DUT header with a fixed ID: 0 (unused slot, 0xDEADBEEFDEADBEEF) and the types whose hash is already
+# Types of the DUT header with a fixed ID: 0 (disabled) and the types whose hash is already
 # written by elasticAI.creator (2 ROM_LUT, 7 NeuralNetworks) and elasticAI.preprocessor (5 Filters, 8 Preprocessor)
 TYPES_WITH_FIXED_ID = (0, 2, 5, 7, 8)
 
@@ -41,7 +41,7 @@ def update_skeleton_ids(folder: Path) -> dict[Path, int]:
     A skeleton is a Verilog file with `localparam [63:0] SKELETON_ID`. Its ID is the hash of the file and of all
     files in the folder (and its subfolders) with modules which it uses, also indirectly. Comments, white space and
     the old ID do not change it. Call it after changing the design and before building the bitstream.
-    Skeletons of TYPES_WITH_FIXED_ID (unused slot, creator, preprocessor) keep their ID.
+    Skeletons of TYPES_WITH_FIXED_ID (disabled, creator, preprocessor) keep their ID.
 
     :param folder: Folder with the Verilog files of the design
     :return: ID of each changed skeleton file

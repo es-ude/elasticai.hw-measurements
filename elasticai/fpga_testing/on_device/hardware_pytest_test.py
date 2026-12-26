@@ -8,7 +8,6 @@ import pytest
 
 from elasticai.fpga_testing import get_path_to_project
 from elasticai.fpga_testing.copy_design import TargetsDevice, TargetsSkeleton
-from elasticai.fpga_testing.definitions import ConfigurationDUT
 from elasticai.fpga_testing.on_device.bitstream import build_bitstream
 from elasticai.fpga_testing.on_device.board import Env6MiniBoard
 from elasticai.fpga_testing.on_device.hardware_pytest import HardwareTestFixture
@@ -23,12 +22,11 @@ def folder(request: pytest.FixtureRequest) -> Path:
 
 
 class FakeBoard(Env6MiniBoard):
-    """Board without hardware, which reports the ID of the design of the fixture (or a fixed one)"""
+    """Board without hardware"""
 
-    def __init__(self, fixture_id=None) -> None:
+    def __init__(self) -> None:
         super().__init__()
         self.calls: list[str] = []
-        self.fixture_id = fixture_id
 
     def flash(self, bitstream: Path) -> None:
         self.calls.append("flash")
@@ -36,8 +34,7 @@ class FakeBoard(Env6MiniBoard):
     @contextmanager
     def connect(self):
         self.calls.append("connect")
-        header = ConfigurationDUT(0, 0, 0, 1, 0, 0, dut_id=self.fixture_id())
-        yield SimpleNamespace(get_dut_config=lambda slot: header)
+        yield SimpleNamespace()
         self.calls.append("close")
 
 
@@ -52,11 +49,9 @@ class FakeBuilder:
         return build_dir / "TOP_MODULE.bin"
 
 
-def test_design_contains_its_id(folder: Path) -> None:
-    fixture = HardwareTestFixture(folder)
-    design = fixture.create_design()
+def test_design_contains_its_constraints(folder: Path) -> None:
+    design = HardwareTestFixture(folder).create_design()
     assert (design / "io.pcf").is_file()
-    assert f"id_array[0] = 64'h{fixture.design_id:016X};" in (design / "test_dut.v").read_text()
 
 
 @pytest.mark.parametrize(
@@ -77,10 +72,8 @@ def test_own_design_folder_is_copied(folder: Path) -> None:
     own = HardwareTestFixture(folder / "own").set_design("env5").create_design()
     (own / "extra.v").write_text("module EXTRA(); endmodule\n")
     text = (own / "test_dut.v").read_text()
-    fixture = HardwareTestFixture(folder / "test").set_design(own)
-    design = fixture.create_design()
+    design = HardwareTestFixture(folder / "test").set_design(own).create_design()
     assert (design / "extra.v").is_file() and (design / "io.xdc").is_file()
-    assert f"{fixture.design_id:016X}" in (design / "test_dut.v").read_text()
     assert (own / "test_dut.v").read_text() == text  # the original stays as it is
 
 
@@ -125,7 +118,7 @@ def test_unknown_parameter(folder: Path) -> None:
 def test_own_test_dut_and_sources(folder: Path) -> None:
     template = HardwareTestFixture(folder / "template").create_design()
     test_dut = template / "test_dut.v"
-    test_dut.write_text("// own\n" + test_dut.read_text().replace("DUT_01", "MY_DUT"))
+    test_dut.write_text("// own\n" + test_dut.read_text().replace("DUT_00", "MY_DUT"))
     source = folder / "my_module.v"
     source.write_text("module MY_MODULE(); endmodule\n")
 
@@ -148,7 +141,7 @@ def test_bitstream_is_built_once_per_design(folder: Path) -> None:
 
 def test_run_gives_device_and_data_to_the_bench(folder: Path) -> None:
     fixture = HardwareTestFixture(folder, data={"a": 1}, builder=FakeBuilder())
-    board = FakeBoard(lambda: fixture.design_id)
+    board = FakeBoard()
     fixture.set_board(board).write({"b": 2}).build()
     result = fixture.run(lambda device, a, b: a + b)
     assert result == 3
@@ -170,13 +163,6 @@ def test_change_after_build_needs_a_new_build(folder: Path) -> None:
     fixture.set_parameter("TEST_ENV_ADR_WIDTH", 7)
     with pytest.raises(ValueError, match="call build"):
         fixture.run(lambda device: None)
-
-
-def test_run_rejects_another_design(folder: Path) -> None:
-    fixture = HardwareTestFixture(folder, board=FakeBoard(lambda: 0xDEADBEEF), builder=FakeBuilder())
-    fixture.build()
-    with pytest.raises(RuntimeError, match="another design"):
-        fixture.run(lambda device: pytest.fail("The bench must not run"))
 
 
 @pytest.mark.parametrize("value", [5])
@@ -419,7 +405,7 @@ def test_add_skeleton(folder: Path) -> None:
     for file in ("top_module.v", "io.pcf"):
         assert (design / file).read_text() == (template / file).read_text()
         assert "NUM_DUT" not in (design / file).read_text()
-    for slot in (2, 3):
+    for slot in (1, 2):
         assert f") DUT_{slot:02d} (" in test_dut
         assert f".EN(SEL == 'd{slot})" in test_dut
         assert f".DATA_OUT(dout[{slot}])" in test_dut
@@ -460,7 +446,7 @@ def test_add_skeleton_with_unknown_parameter(folder: Path) -> None:
 def test_add_skeleton_by_type(folder: Path, kind: TargetsSkeleton) -> None:
     design = HardwareTestFixture(folder).add_skeleton(kind).create_design()
     assert (design / "dut" / f"skeleton_{kind.value}.v").is_file()
-    assert ") DUT_02 (" in (design / "test_dut.v").read_text()
+    assert ") DUT_01 (" in (design / "test_dut.v").read_text()
 
 
 def test_add_skeleton_by_name_of_the_type(folder: Path) -> None:

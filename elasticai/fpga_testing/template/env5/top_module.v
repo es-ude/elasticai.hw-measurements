@@ -33,11 +33,11 @@ module TOP_MODULE#(
     wire spi_mod_rdy;
     wire [SPI_BITWIDTH-1:0] data_spi_to_mid, data_mid_to_spi;
     
-    wire dut_start_flag, dut_rdy, dut_rnw;  
+    wire dut_start_flag, dut_rnw;
     wire [5:0] dut_sel;
     wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
     wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
-    wire [159:0] dut_header;
+    wire [143:0] dut_header;
     
     // --- Configuration done
     // The DONE pin of the FPGA is not available for the MCU on the ENv5 (error of the board). So the end of the startup
@@ -79,8 +79,7 @@ module TOP_MODULE#(
         .RnW(dut_rnw),
         .DATA_IN(dut_din),
         .DATA_OUT(dut_dout),
-        .HEAD_INFO(dut_header),
-        .RDY_FLAG(dut_rdy)
+        .HEAD_INFO(dut_header)
     );
        
     //##########################################################    

@@ -43,12 +43,11 @@ localparam integer STATE_IDLE = 0, STATE_SAMPLE = 1, STATE_WRITE = 2, STATE_DONE
 reg [1:0] state;
 reg [BITWIDTH-1:0] buffer;
 reg [$clog2(BITWIDTH+1)-1:0] cnt_bits;
-wire frame_complete;
+reg frame_complete;
 reg csn_dly, sclk_buf, mosi_buf, sclk_dly, miso_bit;
 wire sclk_falling, sclk_rising, sclk_set, sclk_smp;
 
 assign MISO = (CSN) ? 1'dZ : miso_bit;
-assign frame_complete = (cnt_bits == BITWIDTH);
 
 // --- Edge detection for different SPI modes
 assign sclk_falling = sclk_dly && !sclk_buf;
@@ -68,7 +67,10 @@ always@(posedge CLK_SYS) begin
 		csn_dly <= 1'd0;
 		buffer <= {(BITWIDTH){1'b0}};
 		cnt_bits <= 'd0;
+		frame_complete <= 1'd0;
 	end else begin
+	    // Out of a register: the last bit is sampled some clock cycles before STATE_DONE
+	    frame_complete <= (cnt_bits == BITWIDTH);
 	    mosi_buf <= MOSI;
 	    sclk_buf <= SCLK;
 		sclk_dly <= sclk_buf;

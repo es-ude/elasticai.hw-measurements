@@ -36,6 +36,15 @@ and check if the device is listed
 3. Run the examples to ensure everything works fine
 
 
+## Testing the connection to the devices
+Connect the devices and run the system tests. They open the connection, check the ID of the device and close it again. No
+reset is done and no output is switched on, only the clock of the R&S devices is set and the DMM6500 beeps.
+```bash
+uv run pytest elasticai/hw_measurements/driver -m hardware -rs
+```
+Devices which are not found are skipped, `-rs` shows the reason. USB devices are only found with the VISA driver.
+
+
 ## Notes / Errors for using the lab devices
 ### NGU411 FastLog
 FastLog dumps a binary file of its measurements on the USB stick. This binary

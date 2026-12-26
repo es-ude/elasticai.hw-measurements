@@ -182,7 +182,9 @@ part as `package` is needed (not included yet). Its constraints (`.xdc`) define 
 by all projects: the tests neither restart nor stop a running runner.
 
 ## Running the tests of the template on the env6-mini
-The file `template/env6_mini/env6_mini_hw_test.py` checks the ID of the template and runs the echo test. Requirements:
+The file `template/env6_mini/env6_mini_hw_test.py` tests the ID, the echo, the status, the clock cycles and the stop. In a
+project it is created by `copy_design_files()` and tests the design of the folder `designs`, in this repository it tests the
+template. Requirements:
 - the devenv shell of this repository with the OSS CAD Suite (`yosys`, `nextpnr-ice40`, `icepack`, `make`)
 - the folder `2_api` of [elasticai.runtime.ENv6mini](https://github.com/es-ude/elasticai.runtime.ENv6mini) (package `api`)
 - an env6-mini on USB with a firmware with FPGA support

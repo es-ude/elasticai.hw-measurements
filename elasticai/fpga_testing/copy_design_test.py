@@ -102,6 +102,7 @@ def test_copy_design_files_env6mini_copies_the_cocotb_tests(path) -> None:
     files_available = sorted(file.name for file in (path2dst / "tests").iterdir())
     assert files_available == [
         "cocotb_funcs.py",
+        "env6_mini_hw_test.py",
         "env6_mini_test.py",
         "spi_echo_bench.py",
         "spi_led_bench.py",

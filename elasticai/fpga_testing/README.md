@@ -47,7 +47,7 @@ from elasticai.fpga_testing import copy_oss_cad_scripts
 from elasticai.fpga_testing.copy_design import TargetsDevice, copy_design_files
 
 copy_oss_cad_scripts()  # Makefile, devenv files and scripts/*.mk
-copy_design_files(TargetsDevice.ENV6_MINI)  # design, cocotb tests and host file
+copy_design_files(TargetsDevice.ENV6_MINI)  # design, cocotb tests, hardware tests and host file
 ```
 ```bash
 uv run pytest tests/env6_mini_test.py   # simulation
@@ -62,7 +62,7 @@ otherwise the files are mixed. A further call overwrites the files of the design
 | Function | Creates |
 |----------|---------|
 | `copy_oss_cad_scripts()` | `scripts/*.mk` (updated with every call) and `Makefile`, `fpga.nix`, `devenv.nix`, `devenv.yaml` (existing ones are kept) |
-| `copy_design_files(board)` | `designs`, the cocotb tests in `tests` and the host file. It also selects the board in the `Makefile` |
+| `copy_design_files(board)` | `designs`, the cocotb tests and (env6-mini) the hardware tests in `tests` and the host file. It also selects the board in the `Makefile` |
 
 **Bitwidths:** The frames have 6 bit for the address and 16 bit for the data. Other values are set with
 `copy_design_files(board, bitwidth_adr=14, bitwidth_data=8)`: at least 5 bit for the address, 8 or 16 bit for the data.
@@ -150,7 +150,12 @@ and replaces the case of this package for the same type. A complete example is i
 
 ### Hardware tests with pytest
 `hardware_test_fixture` builds a design, flashes it on the env6-mini and runs a testbench on it, see
-[on_device/README.md](on_device/README.md).
+[on_device/README.md](on_device/README.md). `copy_design_files()` copies ready-made tests for the env6-mini
+(`tests/env6_mini_hw_test.py`): ID, echo, status, clock cycles and stop. They use the design of the project and need the extra
+`hardware`, the package `api` of the runtime and the build tools of the devenv shell:
+```bash
+uv run pytest -m hardware
+```
 
 ## Skeletons
 `test_dut.v` (module `TEST_ENVIRONMENT`) contains the DUTs. The template has the echo in slot 1, at most 63 DUTs are

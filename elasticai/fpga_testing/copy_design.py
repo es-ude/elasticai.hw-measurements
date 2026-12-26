@@ -85,6 +85,13 @@ def _copy_cocotb_files(board: str, interface: str, dest_tests: Path) -> None:
     _replace_in_file(runner, r'(INTERFACE = )"\w+"', f'"{interface}"')
 
 
+def _copy_hardware_test(board: str, dest_tests: Path) -> None:
+    """Copying the tests on the device (marker hardware), if there are some for this board"""
+    file = f"{board}_hw_test.py"
+    if (_get_template_path() / board / file).is_file():
+        copyfile(src=_get_template_path() / board / file, dst=dest_tests / file)
+
+
 def _copy_host_file(board: str, dest_host: Path, adr: int, data: int) -> None:
     """Copying the python file for the interaction with the design. An existing file is kept, as it may be
     adapted to the own board, only the bitwidths are updated"""
@@ -124,10 +131,11 @@ def copy_design_files(
     bitwidth_data: int = DEFAULT_BITWIDTH_DATA,
     dest_host: Path | None = None,
 ) -> None:
-    """Copying the design files, the cocotb tests and the host file for a board
+    """Copying the design files, the cocotb tests, the hardware tests and the host file for a board
     :param device:          Board, e.g. TargetsDevice.ENV5 or "env5"
     :param dest:            Path with destination folder to copy all design files into
-    :param dest_tests:      Path with destination folder to copy the cocotb tests (testbenches, runner `<board>_test.py` and `cocotb_funcs.py`) into
+    :param dest_tests:      Path with destination folder to copy the cocotb tests (testbenches, runner `<board>_test.py` and `cocotb_funcs.py`)
+                            and the hardware tests (`<board>_hw_test.py`, only for the elasticAI.env6-mini) into
                             [Default: folder `tests` next to the destination folder of the design files]
     :param makefile:        Path to the Makefile, in which DEVICE and PACKAGE of the board are selected
                             [Default: file `Makefile` next to the destination folder of the design files, skipped if it does not exist]
@@ -146,6 +154,7 @@ def copy_design_files(
 
     _copy_template(board, dest)
     _copy_cocotb_files(board=board, interface=target.interface, dest_tests=dest_tests)
+    _copy_hardware_test(board, dest_tests)
     _set_bitwidths(dest, bitwidth_adr, bitwidth_data)
     _copy_host_file(board, dest_host, bitwidth_adr, bitwidth_data)
     _select_target_in_makefile(makefile=makefile, dest=dest, device=target.device, package=target.package)

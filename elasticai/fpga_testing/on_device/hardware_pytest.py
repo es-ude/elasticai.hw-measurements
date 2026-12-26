@@ -301,5 +301,6 @@ def hardware_test_fixture(
         artifact_dir,
         data=params,
         cache=hardware_bitstream_cache,
-        jobs=request.config.getoption("--hw-jobs"),
+        # The option is missing, if a test file and not the conftest.py has registered this plugin
+        jobs=request.config.getoption("--hw-jobs", default="oss"),
     )

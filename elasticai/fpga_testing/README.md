@@ -152,7 +152,7 @@ and replaces the case of this package for the same type. A complete example is i
 `hardware_test_fixture` builds a design, flashes it on the env6-mini and runs a testbench on it, see
 [on_device/README.md](on_device/README.md). `copy_design_files()` copies ready-made tests for the env6-mini
 (`tests/env6_mini_hw_test.py`): ID, echo, status, clock cycles and reset. They use the design of the project and need the extra
-`hardware`, the package `api` of the runtime and the build tools of the devenv shell:
+`hardware`, the package `api` of the runtime and the OSS CAD Suite in `~/oss-cad-suite`:
 ```bash
 uv run pytest -m hardware
 ```

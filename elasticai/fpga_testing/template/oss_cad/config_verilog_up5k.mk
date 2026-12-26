@@ -1,4 +1,4 @@
-CELLS_SYM := oss-cad-suite/share/yosys/ice40/cell_sim.v
+CELLS_SYM := $(HOME)/oss-cad-suite/share/yosys/ice40/cells_sim.v
 
 .PHONY: synthesize
 synthesize: $(BUILD_OUT)/synth/$(TOP).json $(BUILD_OUT)/synth/$(TOP).v

@@ -1,5 +1,5 @@
-CELLS_SYM := oss-cad-suite/share/yosys/gatemate/cells_sim.v
-CPE_LIB := oss-cad-suite/share/yosys/gatemate/cells_bb.v
+CELLS_SYM := $(HOME)/oss-cad-suite/share/yosys/gatemate/cells_sim.v
+CPE_LIB := $(HOME)/oss-cad-suite/share/yosys/gatemate/cells_bb.v
 
 
 .PHONY: synthesize

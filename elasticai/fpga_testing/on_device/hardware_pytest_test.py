@@ -1,3 +1,4 @@
+import os
 import re
 import sys
 from contextlib import contextmanager
@@ -8,6 +9,7 @@ import pytest
 
 from elasticai.fpga_testing import get_path_to_project
 from elasticai.fpga_testing.copy_design import TargetsDevice, TargetsSkeleton
+from elasticai.fpga_testing.on_device import bitstream as bitstream_module
 from elasticai.fpga_testing.on_device.bitstream import build_bitstream
 from elasticai.fpga_testing.on_device.board import Env6MiniBoard
 from elasticai.fpga_testing.on_device.hardware_pytest import HardwareTestFixture
@@ -283,8 +285,22 @@ def test_build_bitstream_fails(folder: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 def test_build_bitstream_without_tools(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_jobs(monkeypatch, "done", start_code=1)
-    with pytest.raises(RuntimeError, match="devenv shell"):
+    with pytest.raises(RuntimeError, match="OSS CAD Suite"):
         build_bitstream(folder, folder / "build", "UP5K", "sg48", 25.0)
+
+
+def test_oss_cad_suite_of_the_home_directory_is_used(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(folder))
+    monkeypatch.setenv("PATH", "/usr/bin")
+    paths = []
+    for _ in range(2):
+        with bitstream_module._oss_cad_suite_on_path():
+            paths.append(os.environ["PATH"])
+        (folder / "oss-cad-suite" / "bin").mkdir(parents=True, exist_ok=True)
+    assert paths == ["/usr/bin", f"{folder}/oss-cad-suite/bin:/usr/bin"]
+    assert os.environ["PATH"] == "/usr/bin"
 
 
 def fake_vivado(monkeypatch: pytest.MonkeyPatch, status: str) -> list[str]:

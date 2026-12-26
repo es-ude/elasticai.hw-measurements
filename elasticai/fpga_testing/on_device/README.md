@@ -174,7 +174,7 @@ The bitstream is built with `OssJobs` (default) or `VivadoJobs` of fpga-build-to
 
 | `--hw-jobs` | FPGA | Requirements |
 |-------------|------|--------------|
-| `oss` | iCE40 (env6-mini), AMD | devenv shell with the OSS CAD Suite, for AMD with openXC7 |
+| `oss` | iCE40 (env6-mini), AMD | OSS CAD Suite in `~/oss-cad-suite` (or on the `PATH`), for AMD the devenv shell with openXC7 |
 | `vivado` | only AMD | Docker and Vivado, see the README of fpga-build-tools |
 
 The env6-mini has an iCE40, so it can only be built with `oss`. For `vivado` a board class with `device="AMD"` and the
@@ -182,10 +182,10 @@ part as `package` is needed (not included yet). Its constraints (`.xdc`) define 
 by all projects: the tests neither restart nor stop a running runner.
 
 ## Running the tests of the template on the env6-mini
-The file `template/env6_mini/env6_mini_hw_test.py` tests the ID, the echo, the status, the clock cycles and the stop. In a
+The file `template/env6_mini/env6_mini_hw_test.py` tests the ID, the echo, the status, the clock cycles and the reset. In a
 project it is created by `copy_design_files()` and tests the design of the folder `designs`, in this repository it tests the
 template. Requirements:
-- the devenv shell of this repository with the OSS CAD Suite (`yosys`, `nextpnr-ice40`, `icepack`, `make`)
+- `make` and the OSS CAD Suite in `~/oss-cad-suite` (or `yosys`, `nextpnr-ice40` and `icepack` on the `PATH`)
 - the folder `2_api` of [elasticai.runtime.ENv6mini](https://github.com/es-ude/elasticai.runtime.ENv6mini) (package `api`)
 - an env6-mini on USB with a firmware with FPGA support
 

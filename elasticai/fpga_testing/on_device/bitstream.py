@@ -1,3 +1,6 @@
+import os
+from collections.abc import Generator
+from contextlib import contextmanager
 from hashlib import sha1
 from math import ceil
 from pathlib import Path
@@ -20,7 +23,8 @@ def build_bitstream(
 ) -> Path:
     """Building the bitstream of a design with the package fpga-build-tools
 
-    "oss" uses OssJobs: yosys and nextpnr have to be on the PATH, so run it in the devenv shell (with the OSS CAD Suite).
+    "oss" uses OssJobs with the OSS CAD Suite in the home directory (~/oss-cad-suite). Without it, yosys and nextpnr have to
+    be on the PATH. AMD FPGAs also need openXC7, so run it in the devenv shell.
     "vivado" uses VivadoJobs: Vivado in a local Docker container, only for AMD FPGAs.
     :param design_dir:  Folder with the Verilog files and the constraints, the top module is TOP_MODULE
     :param build_dir:   Folder for the bitstream, the reports and the logs
@@ -44,6 +48,19 @@ def build_bitstream(
     return _build_with_oss(design_dir, build_dir, device, package, freq, timeout or 600.0)
 
 
+@contextmanager
+def _oss_cad_suite_on_path() -> Generator[None]:
+    """The runner takes the tools from the PATH: the OSS CAD Suite in the home directory comes first, if it is installed"""
+    path = os.environ.get("PATH", "")
+    tools = Path.home() / "oss-cad-suite" / "bin"
+    if tools.is_dir():
+        os.environ["PATH"] = f"{tools}{os.pathsep}{path}"
+    try:
+        yield
+    finally:
+        os.environ["PATH"] = path
+
+
 def _build_with_oss(
     design_dir: Path, build_dir: Path, device: str, package: str, freq: float, timeout: float
 ) -> Path:
@@ -52,9 +69,11 @@ def _build_with_oss(
     name = "design"
     runner = OssJobs(jobs_dir=build_dir / "oss_jobs")
     # The queue belongs to this test only, so its runner can be restarted and stopped
-    if runner.start(restart=True).wait() != 0:
+    with _oss_cad_suite_on_path():
+        exit_code = runner.start(restart=True).wait()
+    if exit_code != 0:
         raise RuntimeError(
-            "The build runner did not start, run the tests in the devenv shell (yosys, make)"
+            "The build runner did not start, it needs make and the OSS CAD Suite in ~/oss-cad-suite or on the PATH"
         )
     try:
         runner.submit(name, design_dir.resolve(), TOP_MODULE, device=device, package=package, freq=freq)

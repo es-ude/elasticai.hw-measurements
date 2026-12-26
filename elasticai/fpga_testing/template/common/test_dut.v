@@ -21,71 +21,59 @@ module TEST_ENVIRONMENT#(
     input wire RnW,
     input wire [BITWIDTH_DATA-1:0] DATA_IN,
     output wire [BITWIDTH_DATA-1:0] DATA_OUT,
-    output wire [159:0] HEAD_INFO,
-    output wire RDY_FLAG
+    output wire [143:0] HEAD_INFO
 );
 
-    localparam integer NUM_DUT = 1;     // Number of DUTs (without the empty slot 0), at most 63
+    localparam integer NUM_DUT = 1;     // Number of DUTs, at most 63 (SEL = 0 ... 62)
 
     //################## SELECTION OF THE DUT ##################
-    localparam integer BITWIDTH_SLOT = $clog2(NUM_DUT + 1);
-    wire [BITWIDTH_DATA-1:0] dout [NUM_DUT:0];
-    wire [37:0] head_array [0:NUM_DUT];
-    wire [63:0] id_array [0:NUM_DUT];
-    wire [NUM_DUT:0] busy, mod_rdy, rdy_filt;
-    wire [BITWIDTH_SLOT-1:0] slot;
-    wire sel_valid, busy_dut, start_dut;
-    assign slot = SEL[BITWIDTH_SLOT-1:0];
-    assign sel_valid = (SEL <= NUM_DUT[5:0]);   // Slots behind NUM_DUT deliver zeros
-    assign busy_dut = sel_valid && busy[slot];
-    assign start_dut = START_FLAG && !busy_dut; // A start is ignored while the DUT is running
-    assign RDY_FLAG = sel_valid && rdy_filt[slot];
-    assign DATA_OUT = sel_valid ? dout[slot] : 'd0;
+    // The first DUT is selected after a reset. A DUT is in reset as long as it is not selected (EN)
+    wire [BITWIDTH_DATA-1:0] dout [0:NUM_DUT-1];
+    wire [37:0] head_array [0:NUM_DUT-1];
+    wire [63:0] id_array [0:NUM_DUT-1];
+    wire [NUM_DUT-1:0] busy, mod_rdy, rdy_filt;
+    wire start_dut;
+    assign start_dut = START_FLAG && !busy[SEL];    // A start is ignored while the DUT is running
+    assign DATA_OUT = dout[SEL];
 
     //################## HEADER ##################
-    // From MSB: RESULTS (16), STATUS (16), ID (64), CLOCK_CYCLES (20), NUM_DUTS (6), DATA_HEAD of the skeleton (38)
+    // From MSB: RESULTS (12), STATUS (4), ID (64), zeros (2), CLOCK_CYCLES (18), NUM_DUTS (6), DATA_HEAD of the skeleton (38)
     //  - STATUS:       Bit 0: BUSY, 1: DONE, 2: overflow of CLOCK_CYCLES, 3: MOD_RDY
     //  - DATA_HEAD:    DUT_TYPE (4), NUM_INPUTS (12), NUM_OUTPUTS (12), BITWIDTH_IN (5), BITWIDTH_OUT (5)
-    wire [15:0] num_results;
-    wire [19:0] cycles;
+    wire [11:0] num_results;
+    wire [17:0] cycles;
     wire [2:0] status_run;
     assign HEAD_INFO = {
-        num_results, 12'd0, sel_valid && mod_rdy[slot], status_run, sel_valid ? id_array[slot] : 64'd0,
-        cycles, NUM_DUT[5:0], sel_valid ? head_array[slot] : 38'd0
+        num_results, mod_rdy[SEL], status_run, id_array[SEL],
+        2'd0, cycles, NUM_DUT[5:0], head_array[SEL]
     };
     RUN_MONITOR MONITOR(
         .CLK(CLK),
         .RSTN(RSTN),
         .SEL(SEL),
         .START(start_dut),
-        .BUSY(busy_dut),
-        .RDY(RDY_FLAG),
+        .BUSY(busy[SEL]),
+        .RDY(rdy_filt[SEL]),
         .STATUS(status_run),
         .CYCLES(cycles),
         .NUM_RESULTS(num_results)
     );
 
     //################## LIST WITH DUT ##################
-    // Slot 0 is empty. A DUT is in reset as long as it is not selected (EN)
-    assign dout[0] = 'd0123;
-    assign head_array[0] = {4'd0, 12'd0, 12'd1, 5'd0, BITWIDTH_DATA[4:0]};
-    assign id_array[0] = 64'hDEAD_BEEF_DEAD_BEEF;
-    assign {busy[0], mod_rdy[0], rdy_filt[0]} = 3'd0;
-
     SKELETON_ECHO#(
         .BITWIDTH_SYS(BITWIDTH_DATA)
-    ) DUT_01 (
+    ) DUT_00 (
         .CLK_SYS(CLK),
         .RSTN(RSTN),
-        .EN(SEL == 'd1),
+        .EN(SEL == 'd0),
         .TRGG_START_CALC(start_dut),
         .DATA_IN(DATA_IN),
-        .DATA_OUT(dout[1]),
-        .DATA_HEAD(head_array[1]),
-        .DATA_ID(id_array[1]),
-        .BUSY(busy[1]),
-        .MOD_RDY(mod_rdy[1]),
-        .DOWNSTREAM_READY(rdy_filt[1])
+        .DATA_OUT(dout[0]),
+        .DATA_HEAD(head_array[0]),
+        .DATA_ID(id_array[0]),
+        .BUSY(busy[0]),
+        .MOD_RDY(mod_rdy[0]),
+        .DOWNSTREAM_READY(rdy_filt[0])
     );
 
 endmodule
@@ -101,13 +89,13 @@ module RUN_MONITOR(
     input wire BUSY,
     input wire RDY,
     output wire [2:0] STATUS,
-    output reg [19:0] CYCLES,
-    output reg [15:0] NUM_RESULTS
+    output reg [17:0] CYCLES,
+    output reg [11:0] NUM_RESULTS
 );
     reg [5:0] sel_dly;
     reg clear, start, busy, rdy, rdy_dly;
     reg is_running, is_done;
-    reg [19:0] cnt_cycles;
+    reg [17:0] cnt_cycles;
     wire new_result;
     assign new_result = is_running && rdy && !rdy_dly;
     assign STATUS = {&CYCLES, is_done, busy};

@@ -30,7 +30,7 @@ async def top_module(dut):
 
     sequence = [
         (frame(CMD_CNTL, ADR_LED_SET, 1), True),
-        (frame(CMD_CNTL, ADR_SELECT_DUT, 0b10), True),
+        (frame(CMD_CNTL, ADR_SELECT_DUT, 0), True),
     ]
     for _ in range(4):
         sequence.append((frame(CMD_WRITE, 0, random.getrandbits(bits[2])), True))

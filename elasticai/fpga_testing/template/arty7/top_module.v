@@ -40,16 +40,16 @@ module TOP_MODULE#(
     wire [FRAME_BITWIDTH-1:0] answer_mid;
     assign data_mid_to_fifo = answer_mid;
     
-    wire dut_start_flag, dut_rdy, dut_rnw;  
+    wire dut_start_flag, dut_rnw;
     wire [5:0] dut_sel;
     wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
     wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
-    wire [159:0] dut_header;
+    wire [143:0] dut_header;
     
-    // LED[1]: start of the DUT, LED[2]: not used, LED[3]: the DUT has a valid result
+    // LED[1]: start of the DUT, LED[3:2]: not used
 
     //Interface for Debugging modules
-    assign LED[3:1] = {dut_rdy, 1'd0, dut_start_flag};
+    assign LED[3:1] = {2'd0, dut_start_flag};
     
     //##########################################################
     //UNTER-MODULE: DEVICE UNDER TEST    
@@ -65,8 +65,7 @@ module TOP_MODULE#(
         .RnW(dut_rnw),
         .DATA_IN(dut_din),
         .DATA_OUT(dut_dout),
-        .HEAD_INFO(dut_header),
-        .RDY_FLAG(dut_rdy)
+        .HEAD_INFO(dut_header)
     );
        
     //##########################################################    
@@ -99,7 +98,6 @@ module TOP_MODULE#(
         .FIFO_RDY(uart_fifo_rdy)  
     );
     TEST_MIDDLEWARE#(
-        .LED_RESET(1'd0),
         .BITWIDTH_DATA(TEST_ENV_DATA_BITWIDTH),
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(

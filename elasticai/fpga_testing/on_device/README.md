@@ -14,7 +14,7 @@ from elasticai.fpga_testing import InterfaceRunner
 
 def echo_bench(device: InterfaceRunner, values: list[int]) -> None:
     """Testbench: gets the InterfaceRunner of the board and the data of the test"""
-    device.select_device_for_testing(1)  # slot 1 is the echo of the template
+    device.select_device_for_testing(0)  # slot 0 is the echo of the template
     for value in values:
         device.write_data([value])
         device.start()
@@ -74,8 +74,8 @@ All of them return the fixture, so the calls can be chained. After one of them `
 | `design_dir` | Design of the test, created again by `create_design()` and `build()` |
 | `design_id` | Hash of the Verilog files (after `create_design()`) |
 
-The design ID is written into the ID of the empty slot 0 of `TEST_ENVIRONMENT`. `run()` compares it with the board before the
-testbench starts, so a test never runs on an old bitstream. The flash is only written if its content differs.
+`run()` compares the content of the flash with the bitstream before the testbench starts, so a test never runs on an old
+bitstream. The flash is only written if its content differs. Each design is only built once per session (`design_id`).
 
 ## Adding skeletons
 
@@ -85,7 +85,7 @@ from elasticai.fpga_testing.copy_design import TargetsSkeleton
 hardware_test_fixture.add_skeleton(TargetsSkeleton.MULT, {"BITWIDTH_IN": 8})
 hardware_test_fixture.add_srcs("my_designs/mult_signed.v")  # module MULT_SIGNED, used by the skeleton
 hardware_test_fixture.build()
-hardware_test_fixture.run(mult_bench)  # own testbench, which selects slot 2
+hardware_test_fixture.run(mult_bench)  # own testbench, which selects slot 1
 ```
 
 - The types are `ram`, `mult`, `mac` (`TargetsSkeleton` or the
@@ -93,13 +93,13 @@ hardware_test_fixture.run(mult_bench)  # own testbench, which selects slot 2
 - These skeletons contain a placeholder for the DUT (marked with `JUST REPLACE HERE`). Its module is not part of this
   package and has to be added with `add_srcs()`, otherwise the build fails.
 - An own skeleton is given as `Path`. Its ports have to be the ones of the skeletons in `template/skeleton`.
-- The echo of the template has slot 1, the added skeletons get the slots 2, 3, ... in the order of the calls.
+- The echo of the template has slot 0, the added skeletons get the slots 1, 2, ... in the order of the calls.
 - `BITWIDTH_SYS` and `BITWIDTH_ADR` are set from the test environment, other parameters keep their default.
 
 `add_skeleton()` instantiates the skeleton in `test_dut.v` and increments `NUM_DUT` there. The number of DUTs is only
 defined in this file (`localparam`): the selection `SEL` has a fixed width of 6 bits, so `top_module.v` and the middleware
 do not depend on it. The host reads it from the header with `get_dut_configs()`. A design has at most 63 DUTs, a selected
-slot behind `NUM_DUT` delivers zeros.
+slot behind `NUM_DUT` has no valid header.
 
 ## Own test cases for `run_embedded_test`
 

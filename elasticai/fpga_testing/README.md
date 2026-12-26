@@ -158,7 +158,7 @@ uv run pytest -m hardware
 ```
 
 ## Skeletons
-`test_dut.v` (module `TEST_ENVIRONMENT`) contains the DUTs. The template has the echo in slot 1, at most 63 DUTs are
+`test_dut.v` (module `TEST_ENVIRONMENT`) contains the DUTs. The template has the echo in slot 0, at most 63 DUTs are
 possible. A further one is added with:
 ```python
 from pathlib import Path
@@ -205,7 +205,7 @@ their values at the upper bits of the data field (`get_data_scaling_value`), the
 elasticAI.preprocessor at the lower bits.
 
 ### ID of a skeleton
-`get_dut_config(slot).dut_id` returns a 64 bit hash of the skeleton and its modules (0xDEADBEEFDEADBEEF for an unused slot). Write it
+`get_dut_config(slot).dut_id` returns a 64 bit hash of the skeleton and its modules. Write it
 into the design before building the bitstream, otherwise it is 0:
 ```python
 from pathlib import Path
@@ -230,17 +230,17 @@ if status.is_done:
 |-------------------|--------|
 | `start()` | Starts one run, ignored while the DUT is busy |
 | `stop()` | Resets the selected DUT (deselects and selects it again), so write its inputs again before the next start |
-| `do_reset()` | Resets the complete logic of the FPGA, afterwards no DUT is selected |
+| `do_reset()` | Resets the complete logic of the FPGA, afterwards the first DUT is selected |
 | `write_data()`, `read_data()` | Writes the inputs and reads the outputs |
-| `get_status()`, `wait_until_ready()` | `StatusDUT` with `is_busy`, `is_done` (the last run has a result), `is_overflow`, `is_mod_ready` and `num_results` (since the selection or reset, modulo 65536) |
+| `get_status()`, `wait_until_ready()` | `StatusDUT` with `is_busy`, `is_done` (the last run has a result), `is_overflow`, `is_mod_ready` and `num_results` (since the selection or reset, modulo 4096) |
 | `get_dut_config(slot)` | `ConfigurationDUT` with the type, sizes, bitwidths, ID and `clock_cycles` of the DUT |
 
 `clock_cycles` is the latency of the last run from the start to the result. `0` means no result (also for `RAM`, which needs no
-start), `1048575` an overflow. It is cleared by the next start, a reset and selecting another DUT.
+start), `262143` an overflow. It is cleared by the next start, a reset and selecting another DUT.
 
 ## Protocol
 A frame is `CMD (2 bit) | ADR | DATA`, filled with zeros in front of `CMD` to complete bytes (by default 3 byte). The commands and
-registers are described at the top of `middleware.v`. `VerilogProtocol` creates the frames without a device:
+registers are described in [template/README.md](template/README.md). `VerilogProtocol` creates the frames without a device:
 ```python
 from elasticai.fpga_testing import VerilogProtocol
 

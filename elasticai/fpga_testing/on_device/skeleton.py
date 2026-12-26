@@ -64,8 +64,8 @@ def add_skeleton_to_design(
         name for name in ("start_dut", "busy", "mod_rdy") if not re.search(rf"\b{name}\b", test_dut)
     ]:
         raise ValueError(f"{dut_file} is older than the skeleton interface, it has no signals {missing}")
-    slot = int(found[2]) + 1
-    if slot > MAX_NUM_DUT:
+    slot = int(found[2])
+    if slot >= MAX_NUM_DUT:
         raise ValueError(f"A design has at most {MAX_NUM_DUT} DUTs")
     if f"dout[{slot}]" in test_dut:
         raise ValueError(f"Slot {slot} is already used in {dut_file}, check its NUM_DUT")
@@ -81,7 +81,7 @@ def add_skeleton_to_design(
     test_dut = test_dut[:end] + instance + test_dut[end:]
     # A loop which ties the unused slots to constants (own test_dut.v) has to start behind the new DUT
     test_dut = _UNUSED_SLOTS.sub(rf"\g<1>{slot + 1}", test_dut)
-    dut_file.write_text(_NUM_DUT.sub(rf"\g<1>{slot}", test_dut))
+    dut_file.write_text(_NUM_DUT.sub(rf"\g<1>{slot + 1}", test_dut))
     return slot
 
 

@@ -81,13 +81,13 @@ def test_header_request_and_decode(bitwidth_data: int, num_delay: int) -> None:
 
 def test_decode_header_separates_clock_cycles_from_the_other_fields() -> None:
     protocol = VerilogProtocol(bitwidth_data=16, bitwidth_adr=6)
-    value = (0xA5 << 64) | (0xFFFFF << 44) | (3 << 38) | (4 << 34) | (8 << 5) | 16
+    value = (0xA5 << 64) | (0x3FFFF << 44) | (3 << 38) | (4 << 34) | (8 << 5) | 16
     words = [(value >> (16 * adr)) & 0xFFFF for adr in reversed(range(8))]
     answer = protocol.empty() * 2 + b"".join(protocol.write(0, word) for word in words)
 
     result = protocol.decode_header(answer)
 
-    assert (result.dut_id, result.clock_cycles) == (0xA5, 0xFFFFF)
+    assert (result.dut_id, result.clock_cycles) == (0xA5, 0x3FFFF)
     assert (result.num_duts, result.dut_type) == (3, 4)
     assert (result.bitwidth_input, result.bitwidth_output) == (8, 16)
 
@@ -103,20 +103,20 @@ def test_get_scaling_value_outofrange(value: int) -> None:
         VerilogProtocol(bitwidth_data=16).get_data_scaling_value(value)
 
 
-@pytest.mark.parametrize("bitwidth_data, first_adr", [(8, 16), (16, 8), (32, 4)])
+@pytest.mark.parametrize("bitwidth_data, first_adr", [(8, 16), (16, 8)])
 def test_status(bitwidth_data: int, first_adr: int) -> None:
     protocol = VerilogProtocol(bitwidth_data=bitwidth_data, bitwidth_adr=6)
-    num_words = 32 // bitwidth_data
+    num_words = 16 // bitwidth_data
     words = [protocol.header(first_adr + idx) for idx in range(num_words)]
     assert protocol.status_request(num_delay=1) == b"".join(words) + protocol.empty()
 
-    value = (0x1234 << 16) | 0b1110
+    value = (0x123 << 4) | 0b1110
     mask = 2**bitwidth_data - 1
     answer = [protocol.empty()] + [
         protocol.write(0, (value >> (idx * bitwidth_data)) & mask) for idx in range(num_words)
     ]
     assert protocol.decode_status(b"".join(answer)) == StatusDUT(
-        is_busy=False, is_done=True, is_overflow=True, is_mod_ready=True, num_results=0x1234
+        is_busy=False, is_done=True, is_overflow=True, is_mod_ready=True, num_results=0x123
     )
 
 

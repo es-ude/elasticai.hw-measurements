@@ -8,7 +8,9 @@ from elasticai.fpga_testing.definitions import ConfigurationDUT, ProtocolRegiste
 BITWIDTH_CMD = 2
 BITWIDTH_HEADER = 128
 # Status and number of results, behind the header
-BITWIDTH_STATUS = 32
+BITWIDTH_STATUS = 16
+# Slot without DUT, selecting it resets all DUTs
+SLOT_WITHOUT_DUT = 63
 
 
 class _ControlAddress(IntEnum):
@@ -133,7 +135,7 @@ class VerilogProtocol:
 
     def select_dut(self, num_dut: int) -> bytes:
         """Frame for selecting the Device under Test
-        :param num_dut:     Number of the DUT
+        :param num_dut:     Number of the DUT (from 0)
         :return:            Bytes of the frame
         """
         return self.control(_ControlAddress.SELECT_DUT, num_dut << 1)
@@ -153,7 +155,7 @@ class VerilogProtocol:
 
     def header_request(self, num_dut: int, num_delay: int = 1) -> bytes:
         """Frames for selecting a DUT and reading its complete header
-        :param num_dut:     Number of the DUT
+        :param num_dut:     Number of the DUT (from 0)
         :param num_delay:   Number of frames which the answer of the device is delayed
         :return:            Bytes of all frames
         :raises ValueError:  If the data bitwidth does not divide the header bitwidth
@@ -184,7 +186,7 @@ class VerilogProtocol:
             bitwidth_input=(value >> 5) & 0x1F,
             bitwidth_output=value & 0x1F,
             dut_id=value >> 64,
-            clock_cycles=(value >> 44) & 0xFFFFF,
+            clock_cycles=(value >> 44) & 0x3FFFF,
         )
 
     def status_request(self, num_delay: int = 1) -> bytes:
@@ -215,7 +217,7 @@ class VerilogProtocol:
             is_done=bool(value & 2),
             is_overflow=bool(value & 4),
             is_mod_ready=bool(value & 8),
-            num_results=value >> 16,
+            num_results=value >> 4,
         )
 
     def get_data_scaling_value(self, bitwidth_data: int) -> int:

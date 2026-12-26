@@ -14,7 +14,7 @@ pytest_plugins = ["elasticai.fpga_testing.on_device.hardware_pytest"]
 pytestmark = pytest.mark.hardware
 
 PATH_DESIGNS = Path(__file__).parent.parent / "designs"
-ECHO_SLOT = 1
+ECHO_SLOT = 0
 
 
 @pytest.fixture(autouse=True)

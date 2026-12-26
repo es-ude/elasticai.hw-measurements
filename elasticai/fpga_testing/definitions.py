@@ -41,7 +41,7 @@ class ConfigurationDUT:
         num_outputs:        number of output samples
         num_inputs:         number of input samples
         dut_id:             64 bit ID of the skeleton
-        clock_cycles:       Clock cycles of the last run (0: no result yet or not measurable, 2**20 - 1: overflow)
+        clock_cycles:       Clock cycles of the last run (0: no result yet or not measurable, 2**18 - 1: overflow)
     """
 
     bitwidth_input: int
@@ -66,7 +66,7 @@ class StatusDUT:
         is_done:        True if the last run has a result
         is_overflow:    True if the last run was longer than the cycle counter
         is_mod_ready:   MOD_RDY of the DUT, e.g. True if the first layer of a network can take a new run
-        num_results:    Number of results since the DUT was selected or stopped (modulo 65536)
+        num_results:    Number of results since the selection or reset (modulo 4096)
     """
 
     is_busy: bool

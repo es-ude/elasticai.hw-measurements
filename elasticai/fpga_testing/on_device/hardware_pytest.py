@@ -50,9 +50,6 @@ from .bitstream import BITSTREAM_JOBS, build_bitstream
 from .board import Env6MiniBoard, HardwareBoard
 from .skeleton import add_skeleton_to_design
 
-# ID of the empty slot 0 in test_dut.v (0xDEADBEEFDEADBEEF in the template)
-_UNUSED_SLOT_ID = r"(assign\s+id_array\[0\]\s*=\s*64'h)[0-9A-Fa-f_]+"
-
 
 class HardwareTestFixture:
     """Creates a design from a Verilog template or an own folder and builds it (build), flashes it and runs a testbench (run)
@@ -60,8 +57,8 @@ class HardwareTestFixture:
     The testbench is a function `bench(device, **data)`. `device` is the opened InterfaceRunner of the board, `data`
     are the parameters of `pytest.mark.parametrize` and the values of `write()`.
 
-    The design gets an ID, the hash of its Verilog files (design_id). It is written into the ID of the empty slot 0 of
-    TEST_ENVIRONMENT and compared with the board before the testbench starts, so a test never runs on an old bitstream.
+    The board compares the content of its flash with the bitstream before the testbench starts, so a test never runs on an
+    old bitstream. Each design (design_id: hash of its Verilog files) is only built once.
     """
 
     def __init__(
@@ -159,8 +156,8 @@ class HardwareTestFixture:
     ) -> Self:
         """Adding a skeleton as further DUT: it is instantiated in test_dut.v and NUM_DUT is incremented there
 
-        The DUTs get the slots behind the ones of the template (echo in slot 1) in the order of the calls, the first
-        added one has slot 2. The skeletons of the template need their DUT module (marked with "JUST REPLACE HERE"),
+        The DUTs get the slots behind the ones of the template (echo in slot 0) in the order of the calls, the first
+        added one has slot 1. The skeletons of the template need their DUT module (marked with "JUST REPLACE HERE"),
         its Verilog files are added with add_srcs().
         :param kind:        Type of a skeleton of the template, e.g. TargetsSkeleton.MULT
                             or "mult". A Path is used as the file of an own skeleton
@@ -210,11 +207,6 @@ class HardwareTestFixture:
             add_skeleton_to_design(self.design_dir, file, parameters)
         update_skeleton_ids(self.design_dir)
         self._design_id = calculate_verilog_hash(self.design_dir)
-        _replace(
-            self.design_dir / "test_dut.v",
-            _UNUSED_SLOT_ID,
-            rf"\g<1>{self._design_id:016X}",
-        )
         return self.design_dir
 
     def build(self) -> Path:
@@ -252,17 +244,12 @@ class HardwareTestFixture:
         :param bench:   Function bench(device, **data)
         :return:        Return value of the testbench
         :raises ValueError:    If there is no bitstream of the current design, call build() first
-        :raises RuntimeError:  If the board does not run the built design
+        :raises RuntimeError:  If the bitstream could not be written into the board
         """
         if self._bitstream is None:
             raise ValueError("No bitstream of this design, call build() before run()")
         self.board.flash(self._bitstream)
         with self.board.connect() as device:
-            found = device.get_dut_config(0).dut_id
-            if found != self.design_id:
-                raise RuntimeError(
-                    f"The FPGA runs another design: ID {found:016X} instead of {self.design_id:016X}"
-                )
             return bench(device, **self._data)
 
 

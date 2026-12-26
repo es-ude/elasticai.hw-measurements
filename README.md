@@ -9,7 +9,7 @@ The base package covers the FPGA testing and the data processing. Three extras a
 
 | Extra         | Needed for                                                              |
 |---------------|-------------------------------------------------------------------------|
-| `instruments` | the drivers of the lab devices (`pyvisa`, `pyvisa-py`, `rsinstrument`)  |
+| `instruments` | the drivers of the lab devices and the UART of the Arty A7 (`pyserial`, `pyvisa`, `pyvisa-py`, `rsinstrument`) |
 | `simulation`  | the cocotb simulation (`elasticai.fpga_testing.simulation`, `cocotb`)   |
 | `hardware`    | building the bitstream in the hardware tests (`fpga-build-tools`)       |
 

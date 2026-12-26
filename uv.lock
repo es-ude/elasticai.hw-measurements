@@ -368,7 +368,6 @@ dependencies = [
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "numpy" },
-    { name = "pyserial" },
     { name = "tqdm" },
 ]
 
@@ -377,6 +376,7 @@ hardware = [
     { name = "fpga-build-tools" },
 ]
 instruments = [
+    { name = "pyserial" },
     { name = "pyvisa" },
     { name = "pyvisa-py" },
     { name = "rsinstrument" },
@@ -422,7 +422,7 @@ requires-dist = [
     { name = "h5py", specifier = ">=3.14.0" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "numpy", specifier = ">=2.2.2" },
-    { name = "pyserial", specifier = ">=3.5" },
+    { name = "pyserial", marker = "extra == 'instruments'", specifier = ">=3.5" },
     { name = "pyvisa", marker = "extra == 'instruments'", specifier = ">=1.14.1" },
     { name = "pyvisa-py", marker = "extra == 'instruments'", specifier = ">=0.7.2" },
     { name = "rsinstrument", marker = "extra == 'instruments'", specifier = ">=1.90.0" },

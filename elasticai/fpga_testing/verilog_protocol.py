@@ -19,7 +19,6 @@ class _ControlAddress(IntEnum):
     SELECT_DUT = 2
     LED_SET = 4
     LED_TOGGLE = 8
-    STOP = 16
 
 
 @dataclass(frozen=True)
@@ -131,12 +130,6 @@ class VerilogProtocol:
         :return:            Bytes of the frame
         """
         return self.control(_ControlAddress.TRIGGER)
-
-    def stop(self) -> bytes:
-        """Frame for stopping the DUT, which resets it
-        :return:            Bytes of the frame
-        """
-        return self.control(_ControlAddress.STOP)
 
     def select_dut(self, num_dut: int) -> bytes:
         """Frame for selecting the Device under Test

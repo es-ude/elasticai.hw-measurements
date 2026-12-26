@@ -51,13 +51,14 @@ def echo_bench(device: InterfaceRunner, values: list[int]) -> None:
     assert device.get_dut_config(ECHO_SLOT).clock_cycles > 0
 
 
-def stop_bench(device: InterfaceRunner) -> None:
+def reset_bench(device: InterfaceRunner) -> None:
     device.select_device_for_testing(ECHO_SLOT)
     device.write_data([0x1234])
     device.start()
     assert device.wait_until_ready().is_done
 
-    device.stop()
+    device.do_reset()
+    device.select_device_for_testing(ECHO_SLOT)
     status = device.get_status()
     assert (status.is_busy, status.is_done, status.num_results) == (False, False, 0)
     assert device.get_dut_config(ECHO_SLOT).clock_cycles == 0
@@ -75,6 +76,6 @@ def test_echo(hardware_test_fixture, values: list[int]) -> None:
     hardware_test_fixture.run(echo_bench)
 
 
-def test_stop(hardware_test_fixture) -> None:
+def test_reset(hardware_test_fixture) -> None:
     hardware_test_fixture.build()
-    hardware_test_fixture.run(stop_bench)
+    hardware_test_fixture.run(reset_bench)

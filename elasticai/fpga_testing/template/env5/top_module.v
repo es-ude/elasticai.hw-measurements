@@ -3,7 +3,7 @@
 // Engineer:        AE
 //
 // Create Date:     19.04.2023 21:15:14
-// Last Change on:  25.12.2026
+// Last Change on:  26.12.2026
 // Copied on: 	    §{date_copy_created}
 // Module Name:     TOP-MODULE for elasticAI.hardware ENv5
 //////////////////////////////////////////////////////////////////////////////////
@@ -29,19 +29,11 @@ module TOP_MODULE#(
 	// Complete bytes are transferred, the unused bits in front of CMD are zero
 	localparam SPI_BITWIDTH = 8 * ((2 + TEST_ENV_ADR_WIDTH + TEST_ENV_DATA_BITWIDTH + 7) / 8);
     
-    // --- Reset, synchronous to CLK_SYS: all modules leave it in the same clock cycle
-    (* ASYNC_REG = "TRUE" *) reg [1:0] shift_rstn = 2'd0;
-    wire rstn_sync;
-    assign rstn_sync = shift_rstn[1];
-    always@(posedge CLK_SYS) begin
-        shift_rstn <= {shift_rstn[0], RSTN};
-    end
-
     //Signals for SPI module
     wire spi_mod_rdy;
     wire [SPI_BITWIDTH-1:0] data_spi_to_mid, data_mid_to_spi;
     
-    wire dut_start_flag, dut_stop_flag, dut_rdy, dut_rnw;  
+    wire dut_start_flag, dut_rdy, dut_rnw;  
     wire [5:0] dut_sel;
     wire [TEST_ENV_ADR_WIDTH-1:0] dut_adr;
     wire [TEST_ENV_DATA_BITWIDTH-1:0] dut_din, dut_dout;
@@ -80,9 +72,8 @@ module TOP_MODULE#(
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) DUT(
         .CLK(CLK_SYS),
-        .RSTN(rstn_sync),
+        .RSTN(RSTN),
         .START_FLAG(dut_start_flag),
-        .STOP_FLAG(dut_stop_flag),
         .SEL(dut_sel),
         .ADR(dut_adr),
         .RnW(dut_rnw),
@@ -101,7 +92,7 @@ module TOP_MODULE#(
         .MSB(1'd1)
     ) SPI_MOD (
         .CLK_SYS(CLK_SYS),
-        .RSTN(rstn_sync),
+        .RSTN(RSTN),
         .CSN(SPI_CSN),
         .SCLK(SPI_SCLK),
         .MOSI(SPI_MOSI),
@@ -115,13 +106,12 @@ module TOP_MODULE#(
         .BITWIDTH_ADR(TEST_ENV_ADR_WIDTH)
     ) MIDDLEWARE(
         .CLK_SYS(CLK_SYS),
-        .RSTN(rstn_sync),
+        .RSTN(RSTN),
         .FIFO_RDY(spi_mod_rdy),
         .FIFO_DIN(data_spi_to_mid),
         .FIFO_DOUT(data_mid_to_spi),
         .LED_CONTROL(LED),
         .DUT_DO_TEST(dut_start_flag),
-        .DUT_DO_STOP(dut_stop_flag),
         .DUT_SEL(dut_sel),
         .DUT_DIN(dut_din),
         .DUT_DOUT(dut_dout),

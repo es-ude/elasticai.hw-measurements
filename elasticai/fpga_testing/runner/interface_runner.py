@@ -12,6 +12,7 @@ class InterfaceRunner:
     _protocol: VerilogProtocol
     _num_delay_messages: int
     _buffer_size: int = 2
+    _slot: int = 0
 
     def __init__(
         self,
@@ -71,6 +72,7 @@ class InterfaceRunner:
         request = self._protocol.header_request(num_target, self._num_delay_messages)
         with self._connected():
             answer = self._handler.fpga_transfer_data(request)
+        self._slot = num_target
         return self._protocol.decode_header(answer, self._num_delay_messages)
 
     def get_dut_configs(self) -> dict[int | str, ConfigurationDUT]:
@@ -87,6 +89,7 @@ class InterfaceRunner:
         :raises NotImplementedError:   If the board has no reset line (e.g. Arty A7 over UART)
         """
         self._handler.fpga_do_logic_reset()
+        self._slot = 0
 
     def select_device_for_testing(self, num_dut: int) -> None:
         """Selecting the Device under Test (DUT) on target device
@@ -94,6 +97,7 @@ class InterfaceRunner:
         :return:        None
         """
         self._handler.fpga_transfer_data(self._protocol.select_dut(num_dut))
+        self._slot = num_dut
 
     def start(self) -> None:
         """Starting one run of the selected DUT, ignored by the device as long as the DUT is busy
@@ -102,10 +106,13 @@ class InterfaceRunner:
         self._handler.fpga_transfer_data(self._protocol.trigger())
 
     def stop(self) -> None:
-        """Stopping the selected DUT, which resets it. Its inputs have to be written again before the next start
+        """Resetting only the selected DUT: it is deselected and selected again. Its inputs have to be written again before
+        the next start. do_reset() resets the complete logic
         :return:        None
         """
-        self._handler.fpga_transfer_data(self._protocol.stop())
+        slot = self._slot
+        self.select_device_for_testing(0)
+        self.select_device_for_testing(slot)
 
     def get_status(self) -> StatusDUT:
         """Reading the status of the selected DUT

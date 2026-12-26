@@ -9,7 +9,7 @@ MAX_NUM_DUT = 63
 # Signals of TEST_ENVIRONMENT which are connected to the ports of a skeleton, {slot} is the number of the DUT
 _PORTS = {
     "CLK_SYS": "CLK",
-    "RSTN": "rstn_dut",
+    "RSTN": "RSTN",
     "EN": "SEL == 'd{slot}",
     "TRGG_START_CALC": "start_dut",
     "RnW": "RnW",
@@ -29,6 +29,7 @@ _PARAMETERS = {"BITWIDTH_SYS": "BITWIDTH_DATA", "BITWIDTH_ADR": "BITWIDTH_ADR"}
 _COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 _MODULE = re.compile(r"\bmodule\s+(\w+)\s*(?:#\s*\((.*?)\)\s*)?\((.*?)\)\s*;", re.DOTALL)
 _NUM_DUT = re.compile(r"((?:localparam|parameter)\s+(?:integer\s+)?NUM_DUT\s*=\s*)(\d+)")
+_TEST_ENVIRONMENT = re.compile(r"\bmodule\s+TEST_ENVIRONMENT\b.*?(?P<end>\bendmodule\b)", re.DOTALL)
 _UNUSED_SLOTS = re.compile(r"(for\s*\(\s*idx_dut\s*=\s*'d)\d+")
 
 
@@ -60,9 +61,7 @@ def add_skeleton_to_design(
     if not (found := _NUM_DUT.search(test_dut)):
         raise ValueError(f"NUM_DUT not found in {dut_file}")
     if missing := [
-        name
-        for name in ("start_dut", "rstn_dut", "busy", "mod_rdy")
-        if not re.search(rf"\b{name}\b", test_dut)
+        name for name in ("start_dut", "busy", "mod_rdy") if not re.search(rf"\b{name}\b", test_dut)
     ]:
         raise ValueError(f"{dut_file} is older than the skeleton interface, it has no signals {missing}")
     slot = int(found[2]) + 1
@@ -76,9 +75,9 @@ def add_skeleton_to_design(
     wires = {port: _PORTS[port].format(slot=slot) for port in ports}
     instance = f"    {head} DUT_{slot:02d} (\n{_connections(wires)}\n    );\n\n"
 
-    end = test_dut.rfind("endmodule")
-    if end < 0:
-        raise ValueError(f"endmodule not found in {dut_file}")
+    if not (environment := _TEST_ENVIRONMENT.search(test_dut)):
+        raise ValueError(f"Module TEST_ENVIRONMENT not found in {dut_file}")
+    end = environment.start("end")
     test_dut = test_dut[:end] + instance + test_dut[end:]
     # A loop which ties the unused slots to constants (own test_dut.v) has to start behind the new DUT
     test_dut = _UNUSED_SLOTS.sub(rf"\g<1>{slot + 1}", test_dut)

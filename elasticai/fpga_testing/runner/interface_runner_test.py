@@ -156,8 +156,10 @@ def test_read_data_removes_the_delayed_frame() -> None:
 
 def test_start_stop_and_write_data() -> None:
     dut, handler = create_runner()
+    dut.select_device_for_testing(3)
     dut.write_data([-1], is_signed=True)
     dut.start()
     dut.stop()
     protocol = dut._protocol
-    assert handler.sent == protocol.write(0, 0xFFFF) + protocol.trigger() + protocol.stop()
+    select, deselect = protocol.select_dut(3), protocol.select_dut(0)
+    assert handler.sent == select + protocol.write(0, 0xFFFF) + protocol.trigger() + deselect + select

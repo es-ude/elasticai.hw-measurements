@@ -151,7 +151,7 @@ and replaces the case of this package for the same type. A complete example is i
 ### Hardware tests with pytest
 `hardware_test_fixture` builds a design, flashes it on the env6-mini and runs a testbench on it, see
 [on_device/README.md](on_device/README.md). `copy_design_files()` copies ready-made tests for the env6-mini
-(`tests/env6_mini_hw_test.py`): ID, echo, status, clock cycles and stop. They use the design of the project and need the extra
+(`tests/env6_mini_hw_test.py`): ID, echo, status, clock cycles and reset. They use the design of the project and need the extra
 `hardware`, the package `api` of the runtime and the build tools of the devenv shell:
 ```bash
 uv run pytest -m hardware
@@ -187,7 +187,7 @@ The skeletons of this package are in `template/skeleton`. The needed modules are
 elasticAI.creator and elasticAI.preprocessor.
 
 ### Interface of a skeleton
-The start lock, stop, status, clock cycles and number of results are handled in `test_dut.v` for all skeletons.
+The start lock, status, clock cycles and number of results are handled in `test_dut.v` for all skeletons.
 
 | Port | Meaning |
 |------|---------|
@@ -229,13 +229,14 @@ if status.is_done:
 | `InterfaceRunner` | Effect |
 |-------------------|--------|
 | `start()` | Starts one run, ignored while the DUT is busy |
-| `stop()` | Resets the selected DUT, so write its inputs again before the next start |
+| `stop()` | Resets the selected DUT (deselects and selects it again), so write its inputs again before the next start |
+| `do_reset()` | Resets the complete logic of the FPGA, afterwards no DUT is selected |
 | `write_data()`, `read_data()` | Writes the inputs and reads the outputs |
-| `get_status()`, `wait_until_ready()` | `StatusDUT` with `is_busy`, `is_done` (the last run has a result), `is_overflow`, `is_mod_ready` and `num_results` (since the selection or stop, modulo 65536) |
+| `get_status()`, `wait_until_ready()` | `StatusDUT` with `is_busy`, `is_done` (the last run has a result), `is_overflow`, `is_mod_ready` and `num_results` (since the selection or reset, modulo 65536) |
 | `get_dut_config(slot)` | `ConfigurationDUT` with the type, sizes, bitwidths, ID and `clock_cycles` of the DUT |
 
 `clock_cycles` is the latency of the last run from the start to the result. `0` means no result (also for `RAM`, which needs no
-start), `1048575` an overflow. It is cleared by the next start, the stop and selecting another DUT.
+start), `1048575` an overflow. It is cleared by the next start, a reset and selecting another DUT.
 
 ## Protocol
 A frame is `CMD (2 bit) | ADR | DATA`, filled with zeros in front of `CMD` to complete bytes (by default 3 byte). The commands and

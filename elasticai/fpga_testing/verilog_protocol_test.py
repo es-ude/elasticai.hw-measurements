@@ -103,10 +103,6 @@ def test_get_scaling_value_outofrange(value: int) -> None:
         VerilogProtocol(bitwidth_data=16).get_data_scaling_value(value)
 
 
-def test_stop_uses_its_own_control_bit() -> None:
-    assert VerilogProtocol(bitwidth_data=16, bitwidth_adr=6).stop() == bytes([0b00010000, 0, 0])
-
-
 @pytest.mark.parametrize("bitwidth_data, first_adr", [(8, 16), (16, 8), (32, 4)])
 def test_status(bitwidth_data: int, first_adr: int) -> None:
     protocol = VerilogProtocol(bitwidth_data=bitwidth_data, bitwidth_adr=6)

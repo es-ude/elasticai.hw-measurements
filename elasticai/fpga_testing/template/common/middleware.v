@@ -32,14 +32,13 @@
 //  2: REG_DUT_RD     | address in the DUT                   | not used (0)       | Reads a value from the DUT
 //  3: REG_HEADER     | number of the word, see below        | not used (0)       | Reads header and status of the DUT
 //
-//  REG_DUT_CNTL: each bit of ADR is one function, the bits ADR[A-1:5] are not used (0)
+//  REG_DUT_CNTL: each bit of ADR is one function, the bits ADR[A-1:4] are not used (0)
 //  ADR bit (value)   | Name                                 | DATA               | Function
 //  ------------------|--------------------------------------|--------------------|------------------------------------
 //  ADR[0]  (1)       | DO_TEST                              | not used (0)       | Starts the DUT (ignored while busy)
 //  ADR[1]  (2)       | SEL_DUT                              | DATA[6:1] = slot   | Selects the DUT (0 = no DUT)
 //  ADR[2]  (4)       | CH_LED                               | DATA[0] = state    | Sets the LED
 //  ADR[3]  (8)       | TOGGLE_LED                           | not used (0)       | Toggles the LED
-//  ADR[4]  (16)      | DO_STOP                              | not used (0)       | Stops the DUT with a reset
 //
 //  REG_HEADER: words with D bits of HEAD_INFO, the lowest word first (content: see test_dut.v)
 //  Bits of HEAD_INFO | ADR for D = 16                       | ADR for D = 8      | Content
@@ -68,7 +67,6 @@ module TEST_MIDDLEWARE#(
     // Output signals
     output reg                              LED_CONTROL,
     output wire                             DUT_DO_TEST,
-    output wire                             DUT_DO_STOP,
     output reg [5:0]                        DUT_SEL,
     output reg [BITWIDTH_DATA-1:0]          DUT_DIN,
     input wire [BITWIDTH_DATA-1:0]          DUT_DOUT,
@@ -80,11 +78,9 @@ module TEST_MIDDLEWARE#(
 
     reg [1:0] shift_drdy;
     reg [1:0] shift_test;
-    reg [1:0] shift_stop;
     reg [1:0] shift_answer;
     reg [1:0] last_cmds;
     reg trigger_test;
-    reg trigger_stop;
     wire do_update_data;
     wire [1:0] sel_cmds;
     wire [BITWIDTH_ADR-1:0] sel_adr;
@@ -106,7 +102,6 @@ module TEST_MIDDLEWARE#(
     // --- Data handler for Test module
     assign do_update_data = shift_drdy[0] && !shift_drdy[1];
     assign DUT_DO_TEST = shift_test[0] ^ shift_test[1];
-    assign DUT_DO_STOP = shift_stop[0] ^ shift_stop[1];
     assign sel_cmds = (FIFO_RDY) ? FIFO_DIN[(BITWIDTH_DATA+BITWIDTH_ADR)+:2] : 'd0;
     assign sel_adr = (FIFO_RDY) ? FIFO_DIN[BITWIDTH_DATA+:BITWIDTH_ADR] : 'd0;
     assign sel_data = (FIFO_RDY) ? FIFO_DIN[0+:BITWIDTH_DATA] : 'd0;
@@ -118,14 +113,12 @@ module TEST_MIDDLEWARE#(
         if(!RSTN) begin
             shift_drdy <= 2'd3;
             shift_test <= 2'd0;
-            shift_stop <= 2'd0;
             shift_answer <= 2'd0;
             last_cmds <= 'd0;
             FIFO_DOUT <= 'd0;
 
             LED_CONTROL <= LED_RESET;
             trigger_test <= 1'd0;
-            trigger_stop <= 1'd0;
             DUT_SEL <= 'd0;
             DUT_RnW <= 1'd1;
             DUT_ADR <= 'd0;
@@ -133,14 +126,12 @@ module TEST_MIDDLEWARE#(
         end else begin
             shift_drdy <= {shift_drdy[0], FIFO_RDY};
             shift_test <= {shift_test[0], trigger_test};
-            shift_stop <= {shift_stop[0], trigger_stop};
             shift_answer <= {shift_answer[0], do_update_data};
             last_cmds <= (do_update_data) ? sel_cmds : last_cmds;
             FIFO_DOUT <= (shift_answer[1]) ? {last_cmds, DUT_ADR, ((last_cmds == REG_HEADER) ? head_word : DUT_DOUT)} : FIFO_DOUT;
 
             LED_CONTROL     <= (do_update_data && sel_cmds == REG_DUT_CNTL && |sel_adr[3:2])    ? ((sel_adr[3]) ? !LED_CONTROL : sel_data[0])  : LED_CONTROL;
             trigger_test    <= (do_update_data && sel_cmds == REG_DUT_CNTL && sel_adr[0])       ? !trigger_test : trigger_test;
-            trigger_stop    <= (do_update_data && sel_cmds == REG_DUT_CNTL && sel_adr[4])       ? !trigger_stop : trigger_stop;
             DUT_SEL         <= (do_update_data && sel_cmds == REG_DUT_CNTL && sel_adr[1])       ? sel_data[6:1] : DUT_SEL;
             DUT_RnW         <= (do_update_data)                                                 ? !(sel_cmds == REG_DUT_WR) : DUT_RnW;
             DUT_ADR         <= (do_update_data)                                                 ? sel_adr : DUT_ADR;

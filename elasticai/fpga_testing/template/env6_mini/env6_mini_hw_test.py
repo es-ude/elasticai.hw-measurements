@@ -1,6 +1,6 @@
 """Tests on a real elasticAI.env6-mini. The fixture builds the bitstream of the design, writes it into the flash of the FPGA
-and runs a testbench with the InterfaceRunner of the board. copy_design_files() copies this file into a project, there it
-tests the design of the folder `designs`"""
+and runs a testbench with the InterfaceRunner of the board. copy_design_files() copies this file into the folder `tests` of a
+project. In a runtime it can be moved to `2_api`, which has the package `api`. It tests the design of the project"""
 
 from pathlib import Path
 
@@ -13,7 +13,8 @@ from elasticai.fpga_testing.verilog_hash import update_skeleton_ids
 pytest_plugins = ["elasticai.fpga_testing.on_device.hardware_pytest"]
 pytestmark = pytest.mark.hardware
 
-PATH_DESIGNS = Path(__file__).parent.parent / "designs"
+PATH_PROJECT = Path(__file__).parent.parent
+PATHS_DESIGNS = (PATH_PROJECT / "designs", PATH_PROJECT / "1_fpga" / "designs")
 ECHO_SLOT = 0
 
 
@@ -25,8 +26,9 @@ def runtime_api() -> None:
 @pytest.fixture
 def hardware_test_fixture(hardware_test_fixture):
     """Design of the project, without one (in the package itself) the template is used"""
-    if PATH_DESIGNS.is_dir():
-        hardware_test_fixture.set_design(PATH_DESIGNS)
+    for path in PATHS_DESIGNS:
+        if path.is_dir():
+            return hardware_test_fixture.set_design(path)
     return hardware_test_fixture
 
 

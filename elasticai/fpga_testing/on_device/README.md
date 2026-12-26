@@ -183,8 +183,8 @@ by all projects: the tests neither restart nor stop a running runner.
 
 ## Running the tests of the template on the env6-mini
 The file `template/env6_mini/env6_mini_hw_test.py` tests the ID, the echo, the status, the clock cycles and the reset. In a
-project it is created by `copy_design_files()` and tests the design of the folder `designs`, in this repository it tests the
-template. Requirements:
+project it is created by `copy_design_files()` in the folder `tests` and tests the design of the folder `designs`. In a
+runtime it can be moved to `2_api`, then it tests `1_fpga/designs`. In this repository it tests the template. Requirements:
 - `make` and the OSS CAD Suite in `~/oss-cad-suite` (or `yosys`, `nextpnr-ice40` and `icepack` on the `PATH`)
 - the folder `2_api` of [elasticai.runtime.ENv6mini](https://github.com/es-ude/elasticai.runtime.ENv6mini) (package `api`)
 - an env6-mini on USB with a firmware with FPGA support

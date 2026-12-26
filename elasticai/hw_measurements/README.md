@@ -36,11 +36,15 @@ and check if the device is listed
 3. Run the examples to ensure everything works fine
 
 
-## Testing the connection to the devices
-Connect the devices and run the system tests. They open the connection, check the ID of the device and close it again. No
-reset is done and no output is switched on, only the clock of the R&S devices is set and the DMM6500 beeps.
+## System tests of the devices
+Each driver has its own test file (`driver/<device>_test.py`). It opens the connection, sets and reads back the settings and
+checks the error queue of the device.
+
+**Disconnect your circuit first:** the device is reset before and after the tests, so its settings are lost and its outputs
+are switched off. The tests do not switch on an output and do not write files.
 ```bash
-uv run pytest elasticai/hw_measurements/driver -m hardware -rs
+uv run pytest elasticai/hw_measurements/driver -m hardware -rs                   # all connected devices
+uv run pytest elasticai/hw_measurements/driver/ngux01_test.py -m hardware -rs    # only one device
 ```
 Devices which are not found are skipped, `-rs` shows the reason. USB devices are only found with the VISA driver.
 

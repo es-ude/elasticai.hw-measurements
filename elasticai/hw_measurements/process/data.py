@@ -1,11 +1,10 @@
 from logging import Logger, getLogger
 
 import numpy as np
-from scipy.signal import find_peaks
-from scipy.signal.windows import gaussian
 
 from elasticai.hw_measurements import FilterCharacteristics, FrequencyResponse, TransformSpectrum
 from elasticai.hw_measurements.process.common import ProcessCommon
+from elasticai.hw_measurements.process.spectral import find_peaks, gaussian_window
 
 
 def window_method(window_size: int, method: str = "hamming") -> np.ndarray:
@@ -16,7 +15,7 @@ def window_method(window_size: int, method: str = "hamming") -> np.ndarray:
     """
     methods_avai = {
         "hamming": np.hamming(window_size),
-        "gaussian": gaussian(window_size, int(0.16 * window_size), sym=True),
+        "gaussian": gaussian_window(window_size, std=max(1, int(0.16 * window_size))),
         "hanning": np.hanning(window_size),
         "bartlett": np.bartlett(window_size),
         "blackman": np.blackman(window_size),
@@ -314,7 +313,7 @@ class MetricCalculator(ProcessCommon):
 
         # --- Getting peaks values
         df = np.mean(np.diff(signal.freq))
-        xpos, _ = find_peaks(search_y, distance=max(1, int(0.8 * fsine / df)))
+        xpos = find_peaks(search_y, distance=max(1, int(0.8 * fsine / df)))
         peaks_y = search_y[xpos]
 
         return 20 * np.log10(np.sqrt(np.sum(np.power(peaks_y[1:], 2))) / peaks_y[0])

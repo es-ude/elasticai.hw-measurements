@@ -1,10 +1,10 @@
 from logging import Logger, getLogger
 
 import numpy as np
-from scipy.signal import find_peaks, welch
 
 from elasticai.hw_measurements import MetricNoise, TransientNoiseSpectrum
 from elasticai.hw_measurements.plots import scale_auto_value
+from elasticai.hw_measurements.process.spectral import find_peaks, power_spectral_density
 
 
 class CharacterizationNoise:
@@ -109,13 +109,8 @@ class CharacterizationNoise:
         NPow = list()
         for sig_ch in self._signal:
             offset = np.mean(sig_ch)
-            f, Pxx = welch(
-                x=scale * (sig_ch - offset),
-                window="hann",
-                scaling="density",
-                fs=self._fs,
-                nperseg=2 * num_segments,
-                return_onesided=True,
+            f, Pxx = power_spectral_density(
+                data=scale * (sig_ch - offset), fs=self._fs, num_samples=2 * num_segments
             )
             freq.append(f)
             NPow.append(np.sqrt(Pxx))
@@ -149,9 +144,9 @@ class CharacterizationNoise:
 
         peak_freq = self._spec.freq[0, :][
             find_peaks(
-                x=self._spec.spec[0, :],
+                data=self._spec.spec[0, :],
                 distance=int(0.9 * pl_line_freq / self._spec.freq[0, :][1]),
-            )[0]
+            )
         ]
         pl_peak_freq = self._get_values_around_multiples(
             data=peak_freq, reference=pl_line_freq, num_harmonics=num_harmonics, tolerance=tolerance

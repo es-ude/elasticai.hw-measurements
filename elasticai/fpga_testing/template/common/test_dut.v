@@ -98,7 +98,7 @@ module RUN_MONITOR(
     reg [17:0] cnt_cycles;
     wire new_result;
     assign new_result = is_running && rdy && !rdy_dly;
-    assign STATUS = {&CYCLES, is_done, busy};
+    assign STATUS = {&CYCLES, is_done, busy || new_result};
 
     always@(posedge CLK) begin
         sel_dly <= SEL;

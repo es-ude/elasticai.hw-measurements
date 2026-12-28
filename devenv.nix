@@ -12,7 +12,8 @@
   alej_run = "${pkgs.alejandra}/bin/alejandra";
   tombi_run = "${pkgs.tombi}/bin/tombi";
 
-  modulesDir = ./elasticai/fpga_testing/template/oss_cad;
+  # fpga.nix with the FPGA tools is created by copy_oss_cad_scripts() (package fpga-build-tools)
+  modulesDir = ./.;
   nixFiles =
     if builtins.pathExists modulesDir
     then

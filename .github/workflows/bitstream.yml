@@ -68,7 +68,7 @@ jobs:
       - name: Cache the Nix store
         uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.nix', 'devenv.yaml', 'devenv.lock', 'elasticai/fpga_testing/template/oss_cad/*.nix') }}
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.nix', 'devenv.yaml', 'devenv.lock', 'uv.lock') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-
           gc-max-store-size-linux: 5G
 
@@ -82,12 +82,13 @@ jobs:
         run: |
           uv run python .github/ci/prepare_bitstream_project.py env5 build_bitstream/env5
           uv run python .github/ci/prepare_bitstream_project.py arty7 build_bitstream/arty7
+          cp build_bitstream/env5/fpga.nix . # openXC7 for the devenv shell of this repository
 
       - name: Cache the chip database of the Arty A7
         uses: actions/cache@v5
         with:
           path: build_bitstream/arty7/chipdb
-          key: chipdb-xc7a100tcsg324-1-${{ hashFiles('elasticai/fpga_testing/template/oss_cad/config_verilog_amd.mk', 'devenv.lock') }}
+          key: chipdb-xc7a100tcsg324-1-${{ hashFiles('uv.lock', 'devenv.lock') }}
 
       - name: Build the bitstreams
         run: |

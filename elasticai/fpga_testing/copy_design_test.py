@@ -4,6 +4,7 @@ from shutil import copyfile, rmtree
 from unittest.mock import MagicMock
 
 import pytest
+from fpga_build_tools.oss_cad import TEMPLATE_DIR
 
 from elasticai.fpga_testing import get_path_to_project
 
@@ -131,7 +132,7 @@ def test_copy_design_files_selects_target_in_makefile(
 ) -> None:
     path2project = path / f"makefile_{device}_{package}"
     path2project.mkdir(parents=True)
-    copyfile(_get_template_path() / "oss_cad" / "Makefile", path2project / "Makefile")
+    copyfile(TEMPLATE_DIR / "Makefile", path2project / "Makefile")
 
     copy_design_files(board, dest=path2project / "designs")
 
@@ -147,7 +148,7 @@ def test_copy_design_files_selects_target_in_given_makefile(path) -> None:
     path2dst = path / "env6_own_makefile"
     path2makefile = path / "env6_own_makefile_file" / "Makefile"
     path2makefile.parent.mkdir(parents=True)
-    copyfile(_get_template_path() / "oss_cad" / "Makefile", path2makefile)
+    copyfile(TEMPLATE_DIR / "Makefile", path2makefile)
     path2makefile.write_text(path2makefile.read_text().replace("DEVICE = UP5K", "#DEVICE = UP5K"))
 
     copy_design_files(TargetsDevice.ENV6_MINI, dest=path2dst / "designs", makefile=path2makefile)

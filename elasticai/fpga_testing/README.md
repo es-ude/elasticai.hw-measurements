@@ -55,6 +55,9 @@ make bitstream                          # in the devenv shell
 ```
 Then write the bitstream into the flash and start the [host file](#host-files-of-the-boards).
 
+The build scripts, the parsers for the reports and `BitstreamReader` are in the package
+[fpga-build-tools](https://github.com/AErbsloeh/fpga_build_tools) (e.g. `make bitstream DSP=0`, see its README).
+
 ## Creating a design
 The files are copied into the project folder (the one with the `pyproject.toml`). Use one project folder for each board,
 otherwise the files are mixed. A further call overwrites the files of the design:
@@ -151,8 +154,8 @@ and replaces the case of this package for the same type. A complete example is i
 ### Hardware tests with pytest
 `hardware_test_fixture` builds a design, flashes it on the env6-mini and runs a testbench on it, see
 [on_device/README.md](on_device/README.md). `copy_design_files()` copies ready-made tests for the env6-mini
-(`tests/env6_mini_hw_test.py`): ID, echo, status, clock cycles and reset. They create the design from the template and need the extra
-`hardware`, the package `api` of the runtime and the OSS CAD Suite in `~/oss-cad-suite`:
+(`tests/env6_mini_hw_test.py`): ID, echo, status, clock cycles and reset. They create the design from the template and need
+the package `api` of the runtime and the OSS CAD Suite in `~/oss-cad-suite`:
 ```bash
 uv run pytest -m hardware
 ```

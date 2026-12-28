@@ -1,6 +1,7 @@
+from fpga_build_tools import copy_oss_cad_scripts as copy_oss_cad_scripts
+
 from elasticai.hw_measurements import get_path_to_project as get_path_to_project
 
-from ._helper import copy_oss_cad_scripts as copy_oss_cad_scripts
 from .definitions import ConfigurationDUT as ConfigurationDUT
 from .definitions import StatusDUT as StatusDUT
 from .interface_handler import InterfaceHandler as InterfaceHandler

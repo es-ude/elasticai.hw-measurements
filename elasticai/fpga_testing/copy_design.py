@@ -4,9 +4,10 @@ from enum import Enum, StrEnum
 from pathlib import Path
 from shutil import copyfile, copytree, ignore_patterns
 
+from fpga_build_tools import set_makefile_target
+
 import elasticai.fpga_testing as dut
 from elasticai.fpga_testing import get_path_to_project
-from elasticai.fpga_testing._helper.structure import set_makefile_target
 
 
 def _get_template_path() -> Path:

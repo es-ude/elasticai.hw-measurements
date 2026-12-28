@@ -3,6 +3,11 @@
 import re
 from pathlib import Path
 
+from elasticai.fpga_testing.verilog_hash import VERILOG_SUFFIXES, read_skeleton_id
+
+# Files of a folder with a DUT
+_SUFFIXES = (*VERILOG_SUFFIXES, ".vh", ".svh", ".mem", ".hex")
+
 # Highest number of DUTs, the header of the design has 6 bits for it
 MAX_NUM_DUT = 63
 
@@ -83,6 +88,21 @@ def add_skeleton_to_design(
     test_dut = _UNUSED_SLOTS.sub(rf"\g<1>{slot + 1}", test_dut)
     dut_file.write_text(_NUM_DUT.sub(rf"\g<1>{slot + 1}", test_dut))
     return slot
+
+
+def find_skeleton(folder: Path) -> tuple[Path, list[Path]]:
+    """Finding the skeleton in a folder with a complete DUT, e.g. a generated design
+    :param folder:      Folder with the Verilog and memory files, also in subfolders
+    :return:            File of the skeleton (with `localparam [63:0] SKELETON_ID`) and all other files
+    :raises ValueError: If the folder has not exactly one skeleton
+    """
+    files = sorted(file for file in folder.rglob("*") if file.suffix in _SUFFIXES)
+    skeletons = [file for file in files if read_skeleton_id(file) is not None]
+    if len(skeletons) != 1:
+        raise ValueError(
+            f"{folder} needs exactly one skeleton, found: {[file.name for file in skeletons]}"
+        )
+    return skeletons[0], [file for file in files if file != skeletons[0]]
 
 
 def _connections(values: dict[str, object]) -> str:

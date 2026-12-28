@@ -24,11 +24,15 @@ def folder(request: pytest.FixtureRequest) -> Path:
 
 
 class FakeBoard(Env6MiniBoard):
-    """Board without hardware"""
+    """Board without hardware, dut_ids are the IDs of its slots"""
 
-    def __init__(self) -> None:
+    def __init__(self, dut_ids: dict[int, int] | None = None) -> None:
         super().__init__()
         self.calls: list[str] = []
+        self.dut_ids = dut_ids
+
+    def check_connection(self) -> None:
+        pass
 
     def flash(self, bitstream: Path) -> None:
         self.calls.append("flash")
@@ -36,7 +40,10 @@ class FakeBoard(Env6MiniBoard):
     @contextmanager
     def connect(self):
         self.calls.append("connect")
-        yield SimpleNamespace()
+        yield SimpleNamespace(
+            get_dut_config=lambda slot: SimpleNamespace(dut_id=self.dut_ids[slot]),
+            select_device_for_testing=lambda slot: None,
+        )
         self.calls.append("close")
 
 
@@ -141,9 +148,9 @@ def test_own_test_dut_and_sources(folder: Path) -> None:
 def test_bitstream_is_built_once_per_design(folder: Path) -> None:
     builder, cache = FakeBuilder(), dict()
     for name in ("a", "b"):
-        HardwareTestFixture(folder / name, builder=builder, cache=cache).build()
+        HardwareTestFixture(folder / name, FakeBoard(), builder=builder, cache=cache).build()
     assert builder.num_builds == 1
-    HardwareTestFixture(folder / "c", builder=builder, cache=cache).set_parameter(
+    HardwareTestFixture(folder / "c", FakeBoard(), builder=builder, cache=cache).set_parameter(
         "TEST_ENV_ADR_WIDTH", 7
     ).build()
     assert builder.num_builds == 2
@@ -153,9 +160,52 @@ def test_run_gives_device_and_data_to_the_bench(folder: Path) -> None:
     fixture = HardwareTestFixture(folder, data={"a": 1}, builder=FakeBuilder())
     board = FakeBoard()
     fixture.set_board(board).write({"b": 2}).build()
+    board.dut_ids = fixture._skeleton_ids
     result = fixture.run(lambda device, a, b: a + b)
     assert result == 3
     assert board.calls == ["flash", "connect", "close"]
+
+
+def test_run_checks_the_ids_of_all_slots(folder: Path) -> None:
+    board = FakeBoard()
+    fixture = HardwareTestFixture(folder / "test", board, builder=FakeBuilder())
+    fixture.add_skeleton(write_skeleton(folder)).build()
+    ids = fixture._skeleton_ids
+    assert list(ids) == [0, 1] and all(ids.values())
+    board.dut_ids = ids
+    fixture.run(lambda device: None)
+    board.dut_ids = ids | {1: 5}
+    with pytest.raises(RuntimeError, match="Slot 1 has the ID 0x0000000000000005"):
+        fixture.run(lambda device: None)
+
+
+def test_build_skips_without_board(folder: Path) -> None:
+    class MissingBoard(FakeBoard):
+        def check_connection(self) -> None:
+            raise ConnectionError("not connected")
+
+    builder = FakeBuilder()
+    with pytest.raises(pytest.skip.Exception, match="not connected"):
+        HardwareTestFixture(folder, MissingBoard(), builder=builder).build()
+    assert builder.num_builds == 0
+
+
+@pytest.mark.parametrize("package", [False, True])
+def test_env6mini_is_missing(monkeypatch: pytest.MonkeyPatch, package: bool) -> None:
+    serial = SimpleNamespace(InterfaceSerial=SimpleNamespace(is_device_available=lambda host: False))
+    name = "api._basics.interfaces.interface_serial"
+    for parent in ("api", "api._basics", "api._basics.interfaces"):
+        monkeypatch.setitem(sys.modules, parent, SimpleNamespace(__path__=[]))
+    monkeypatch.setitem(sys.modules, name, serial if package else None)
+    with pytest.raises(ConnectionError, match="connected with USB" if package else "not installed"):
+        Env6MiniBoard().check_connection()
+
+
+def test_result_dir_belongs_to_the_test(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (folder / "pyproject.toml").write_text("")
+    monkeypatch.chdir(folder)
+    path = HardwareTestFixture(folder / "tmp" / "my_test" / "test_a").result_dir
+    assert path.is_dir() and path.parts[-3:] == ("build_hw", "my_test", "test_a")
 
 
 def test_run_does_not_build(folder: Path) -> None:
@@ -201,8 +251,8 @@ def test_files_are_only_saved_if_the_test_fails(folder: Path, failed: bool) -> N
 
 def test_saved_files_contain_the_bitstream_of_another_test(folder: Path) -> None:
     cache: dict[tuple, Path] = {}
-    HardwareTestFixture(folder / "a", builder=FakeBuilder(), cache=cache).build()
-    second = HardwareTestFixture(folder / "b", builder=FakeBuilder(), cache=cache)
+    HardwareTestFixture(folder / "a", FakeBoard(), builder=FakeBuilder(), cache=cache).build()
+    second = HardwareTestFixture(folder / "b", FakeBoard(), builder=FakeBuilder(), cache=cache)
     second.build()
     second.save(folder / "saved")
     assert (folder / "saved" / "build" / "TOP_MODULE.bin").is_file()
@@ -387,8 +437,8 @@ def test_jobs_are_given_to_the_builder(folder: Path) -> None:
         used.append(kwargs["jobs"])
         return builder(*args, **kwargs)
 
-    HardwareTestFixture(folder / "a", builder=record, cache=cache).build()
-    HardwareTestFixture(folder / "b", builder=record, cache=cache).set_jobs("vivado").build()
+    HardwareTestFixture(folder / "a", FakeBoard(), builder=record, cache=cache).build()
+    HardwareTestFixture(folder / "b", FakeBoard(), builder=record, cache=cache).set_jobs("vivado").build()
     assert used == ["oss", "vivado"]
 
 
@@ -520,6 +570,22 @@ def test_each_skeleton_has_a_folder_with_its_files(folder: Path) -> None:
     # test_dut.v is replaced before the skeletons are added
     text = (design / "test_dut.v").read_text()
     assert text.startswith("// own") and "NUM_DUT = 3;" in text and ") DUT_02 (" in text
+
+
+def test_add_folder_with_a_generated_design(folder: Path) -> None:
+    generated = folder / "generated"
+    (generated / "sub").mkdir(parents=True, exist_ok=True)
+    skeleton = write_skeleton(generated)
+    (generated / "sub" / "filter.v").write_text("module FILTER(); endmodule\n")
+    (generated / "sub" / "coeff.mem").write_text("00\n")
+    (generated / "info.txt").touch()
+    design = HardwareTestFixture(folder / "test").add_skeleton(generated).create_design()
+    files = sorted(file.name for file in (design / "01_invert").iterdir())
+    assert files == ["coeff.mem", "filter.v", "skeleton_invert.v"]
+
+    skeleton.unlink()
+    with pytest.raises(ValueError, match="exactly one skeleton"):
+        HardwareTestFixture(folder / "test").add_skeleton(generated)
 
 
 def test_id_of_the_folder_is_the_one_of_the_design(folder: Path) -> None:

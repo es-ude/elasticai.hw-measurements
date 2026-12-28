@@ -160,6 +160,30 @@ class InterfaceRunner:
         frames = self._protocol.read_values(num_values, adr_start, bitwidth)
         return self._transmit(frames, bitwidth, is_signed)[0]
 
+    def run_inference(
+        self,
+        values: Sequence[int],
+        num_outputs: int = 1,
+        bitwidth: int = 0,
+        is_signed: bool = False,
+        timeout: float = 1.0,
+    ) -> list[int]:
+        """One complete run of the selected DUT: writing the inputs, starting, waiting and reading the outputs
+        :param values:      Input values, written from address 0
+        :param num_outputs: Number of output values
+        :param bitwidth:    Bitwidth of the inputs and outputs, see write_data()
+        :param is_signed:   True if the inputs and outputs are signed
+        :param timeout:     Longest time in seconds
+        :return:            List with the output values
+        :raises TimeoutError:  If the DUT is still busy
+        :raises RuntimeError:  If the run has no result
+        """
+        self.write_data(values, bitwidth=bitwidth, is_signed=is_signed)
+        self.start()
+        if not self.wait_until_ready(timeout).is_done:
+            raise RuntimeError(f"The DUT in slot {self._slot} has no result")
+        return self.read_data(num_outputs, bitwidth=bitwidth, is_signed=is_signed)
+
     def set_led_fpga(self, state: bool) -> None:
         """Setting the LED FPGA state
         :param state:   True if LED FPGA is on, False otherwise

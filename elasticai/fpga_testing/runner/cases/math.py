@@ -103,10 +103,7 @@ class MacCase(ExperimentCase[SettingsMac]):
         scaling_out = self.frames.get_data_scaling_value(self.header.bitwidth_output)
         data_out = list()
         for inputs in data_in:
-            self.device.write_data([int(x) * scaling_in for x in inputs], is_signed=True)
-            self.device.start()
-            self.device.wait_until_ready()
-            data_out += self.device.read_data(1, is_signed=True)
+            data_out += self.device.run_inference([int(x) * scaling_in for x in inputs], is_signed=True)
         return {
             "data_in": data_in,
             "data_out": np.array(data_out) // scaling_out,

@@ -73,6 +73,12 @@ def update_skeleton_ids(folder: Path) -> dict[Path, int]:
     return ids
 
 
+def read_skeleton_id(file: Path) -> int | None:
+    """ID (`localparam [63:0] SKELETON_ID`) of a Verilog file, None if it is not a skeleton"""
+    found = _SKELETON_ID.search(file.read_text()) if file.suffix in VERILOG_SUFFIXES else None
+    return int(found[2].replace("_", ""), 16) if found else None
+
+
 def _hash(texts: list[str]) -> int:
     digest = hashlib.blake2b(digest_size=8)
     for text in texts:

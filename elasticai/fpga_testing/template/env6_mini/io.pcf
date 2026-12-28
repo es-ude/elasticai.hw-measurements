@@ -55,7 +55,7 @@ set_io RSTN             10
 
 # --- General Purpose I/O
 set_io LED              48
-set_io TRGG_EXT         45
+# set_io TRGG_EXT         45
 # set_io xxx            12  # FPGA_GPIO0
 # set_io xxx            11  # FPGA_GPIO1
 # set_io xxx            21  # FPGA_GPIO2
@@ -64,14 +64,14 @@ set_io TRGG_EXT         45
 # set_io xxx            28  # FPGA_GPIO5
 
 # --- PMOD Header
-set_io PMOD[0]          37
-set_io PMOD[1]          38
-set_io PMOD[2]          39
-set_io PMOD[3]          40
-set_io PMOD[4]          41
-set_io PMOD[5]          42
-set_io PMOD[6]          44
-set_io PMOD[7]          43
+# set_io PMOD[0]          37
+# set_io PMOD[1]          38
+# set_io PMOD[2]          39
+# set_io PMOD[3]          40
+# set_io PMOD[4]          41
+# set_io PMOD[5]          42
+# set_io PMOD[6]          44
+# set_io PMOD[7]          43
 
 # --- SPI Interface from MCU
 set_io SPI_MOSI         14

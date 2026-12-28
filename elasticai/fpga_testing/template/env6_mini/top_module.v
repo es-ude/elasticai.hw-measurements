@@ -18,8 +18,8 @@ module TOP_MODULE#(
     input wire          RSTN,
     // --- General purpose I/O
     output wire         LED,
-    output wire  [7:0]  PMOD,
-    input wire          TRGG_EXT,
+    //output wire  [7:0]  PMOD,
+    //input wire          TRGG_EXT,
     // --- SPI Communication
     output wire         SPI_MISO,
     input wire          SPI_MOSI,
@@ -64,7 +64,7 @@ module TOP_MODULE#(
     wire [143:0] dut_header;
 
     //Interface for Debugging modules
-    assign PMOD = 8'd0;
+    //assign PMOD = 8'd0;
 
     //##########################################################
     //UNTER-MODULE: DEVICE UNDER TEST

@@ -102,6 +102,7 @@ allow-direct-references = true
 include = ["elasticai"]
 exclude = [
   "*_test.py",
+  "!*_hw_test.py",  # copied into a project by copy_design_files()
   "hardware",
   "config",
   "designs",
@@ -118,6 +119,7 @@ exclude = [
 packages = ["elasticai"]
 exclude = [
   "*_test.py",
+  "!*_hw_test.py",  # copied into a project by copy_design_files()
   "hardware",
   "config",
   "designs",

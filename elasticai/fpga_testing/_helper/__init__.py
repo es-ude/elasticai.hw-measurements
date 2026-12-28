@@ -1,3 +1,1 @@
 from .signal_generator import generate_sinusoidal_waveform as generate_sinusoidal_waveform
-from .structure import copy_oss_cad_scripts as copy_oss_cad_scripts
-from .structure import set_makefile_target as set_makefile_target

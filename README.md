@@ -9,13 +9,13 @@ uv add "elasticai-hw-measurements @ git+https://github.com/es-ude/elastic-ai.hw-
 ```
 An example is given in this [Python file](example/data_analysis.py).
 
-The base package covers the FPGA testing and the data processing. Three extras add the rest:
+The base package covers the FPGA testing and the data processing. The build scripts for the FPGAs are in the package
+[fpga-build-tools](https://github.com/AErbsloeh/fpga_build_tools), which uv installs as well. Two extras add the rest:
 
 | Extra         | Needed for                                                              |
 |---------------|-------------------------------------------------------------------------|
 | `instruments` | the drivers of the lab devices and the UART of the Arty A7 (`pyserial`, `pyvisa`, `pyvisa-py`, `rsinstrument`) |
 | `simulation`  | the cocotb simulation (`elasticai.fpga_testing.simulation`, `cocotb`)   |
-| `hardware`    | building the bitstream in the hardware tests (`fpga-build-tools`)       |
 
 ```bash
 uv add "elasticai-hw-measurements[instruments,simulation] @ git+https://github.com/es-ude/elastic-ai.hw-measurements.git"

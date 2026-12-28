@@ -16,6 +16,7 @@ keywords = [
   "test-on-hardware",
 ]
 dependencies = [
+  "fpga-build-tools",
   "h5py>=3.14.0",
   "matplotlib>=3.10.3",
   "numpy>=2.2.2",
@@ -24,9 +25,6 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
-hardware = [
-  "fpga-build-tools @ git+https://github.com/AErbsloeh/fpga_build_tools@v0.1.1",
-]
 instruments = [
   "pyserial>=3.5",
   "pyvisa>=1.14.1",
@@ -39,7 +37,7 @@ simulation = [
 
 [dependency-groups]
 dev = [
-  "elasticai-hw-measurements[instruments,simulation,hardware]",
+  "elasticai-hw-measurements[instruments,simulation]",
   "hatch-vcs>=0.4.0",
   "hatchling>=1.27.0",
 ]
@@ -202,3 +200,6 @@ exclude = [
 
 [tool.uv]
 default-groups = ["dev", "docs", "lint", "test"]
+
+[tool.uv.sources]
+fpga-build-tools = { git = "https://github.com/AErbsloeh/fpga_build_tools", branch = "main" }

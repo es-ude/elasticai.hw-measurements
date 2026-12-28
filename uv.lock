@@ -365,6 +365,7 @@ wheels = [
 name = "elasticai-hw-measurements"
 source = { editable = "." }
 dependencies = [
+    { name = "fpga-build-tools" },
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "numpy" },
@@ -372,9 +373,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-hardware = [
-    { name = "fpga-build-tools" },
-]
 instruments = [
     { name = "pyserial" },
     { name = "pyvisa" },
@@ -387,7 +385,7 @@ simulation = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "elasticai-hw-measurements", extra = ["hardware", "instruments", "simulation"] },
+    { name = "elasticai-hw-measurements", extra = ["instruments", "simulation"] },
     { name = "hatch-vcs" },
     { name = "hatchling" },
 ]
@@ -418,7 +416,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "cocotb", marker = "extra == 'simulation'", specifier = ">=2.0.1" },
-    { name = "fpga-build-tools", marker = "extra == 'hardware'", git = "https://github.com/AErbsloeh/fpga_build_tools?rev=v0.1.1" },
+    { name = "fpga-build-tools", git = "https://github.com/AErbsloeh/fpga_build_tools?branch=main" },
     { name = "h5py", specifier = ">=3.14.0" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "numpy", specifier = ">=2.2.2" },
@@ -428,11 +426,11 @@ requires-dist = [
     { name = "rsinstrument", marker = "extra == 'instruments'", specifier = ">=1.90.0" },
     { name = "tqdm", specifier = ">=4.67.1" },
 ]
-provides-extras = ["hardware", "instruments", "simulation"]
+provides-extras = ["instruments", "simulation"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "elasticai-hw-measurements", extras = ["instruments", "simulation", "hardware"] },
+    { name = "elasticai-hw-measurements", extras = ["instruments", "simulation"] },
     { name = "hatch-vcs", specifier = ">=0.4.0" },
     { name = "hatchling", specifier = ">=1.27.0" },
 ]
@@ -521,8 +519,8 @@ wheels = [
 
 [[package]]
 name = "fpga-build-tools"
-version = "0.1.1"
-source = { git = "https://github.com/AErbsloeh/fpga_build_tools?rev=v0.1.1#3c7432f7667a7ad9f30c00cfdb27fd31bdaba7c9" }
+version = "0.1.2"
+source = { git = "https://github.com/AErbsloeh/fpga_build_tools?branch=main#873e4966e0bae7af16e9098d8aa6ce8700148eb1" }
 
 [[package]]
 name = "h5py"

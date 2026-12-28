@@ -1,8 +1,8 @@
 # Hardware tests with pytest
 
 `hardware_test_fixture` is the counterpart of `cocotb_test_fixture` for a real board: one test creates the design from the
-Verilog template, builds the bitstream (package [fpga-build-tools](https://github.com/AErbsloeh/fpga_build_tools), extra
-`hardware`), flashes it and runs a testbench with the `InterfaceRunner` of the board. Supported board: elasticAI.env6-mini.
+Verilog template, builds the bitstream (package [fpga-build-tools](https://github.com/AErbsloeh/fpga_build_tools)),
+flashes it and runs a testbench with the `InterfaceRunner` of the board. Supported board: elasticAI.env6-mini.
 
 ## Example
 
@@ -181,6 +181,8 @@ The bitstream is built with `OssJobs` (default) or `VivadoJobs` of fpga-build-to
 |-------------|------|--------------|
 | `oss` | iCE40 (env6-mini), AMD | OSS CAD Suite in `~/oss-cad-suite` (or on the `PATH`), for AMD the devenv shell with openXC7 |
 | `vivado` | only AMD | Docker and Vivado, see the README of fpga-build-tools |
+
+Multiplications use the DSP blocks of the FPGA. If it has too few of them, the environment variable `DSP=0` builds them with LUTs.
 
 The env6-mini has an iCE40, so it can only be built with `oss`. For `vivado` a board class with `device="AMD"` and the
 part as `package` is needed (not included yet). Its constraints (`.xdc`) define the clocks. The queue of Vivado is shared

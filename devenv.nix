@@ -122,6 +122,11 @@ in {
       exec = ''
         ${uv_run} pytest -m 'not (simulation or hardware or slow)' --reruns 3
       '';
+      after = [
+        "check:python-lint"
+        "check:python-types"
+        "check:toml-lint"
+      ];
     };
     "test:slow" = {
       exec = ''
@@ -139,6 +144,7 @@ in {
       exec = ''
         ${uv_run} pytest -m 'simulation' --reruns 1
       '';
+      after = ["test:slow"];
     };
     "test:all" = {
       exec = ''
@@ -178,14 +184,9 @@ in {
         ${uv_run} pip-audit
       '';
     };
+    # Order: all checks (parallel), then the tests one after the other
     "check:local" = {
-      after = [
-        "test:fast"
-        "test:slow"
-        "check:python-lint"
-        "check:python-types"
-        "check:toml-lint"
-      ];
+      after = ["test:simulation"];
     };
   };
 }

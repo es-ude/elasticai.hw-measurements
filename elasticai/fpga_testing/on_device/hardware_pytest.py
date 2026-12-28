@@ -29,9 +29,9 @@ or `hardware_test_fixture.set_jobs("vivado")`.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from pathlib import Path
-from shutil import copyfile, rmtree
+from shutil import copyfile, copytree, rmtree
 from typing import Any, Self
 
 import pytest
@@ -85,7 +85,7 @@ class HardwareTestFixture:
         self._design: TargetsDevice | Path = TargetsDevice.ENV6_MINI
         self._srcs: list[Path] = []
         self._parameters: list[tuple[str, str, int]] = []
-        self._skeletons: list[tuple[Path, dict[str, int]]] = []
+        self._skeletons: list[tuple[Path, dict[str, int], list[Path]]] = []
         self._bitstream: Path | None = None
         self._design_id: int | None = None
         self.set_jobs(jobs)
@@ -121,10 +121,12 @@ class HardwareTestFixture:
     def set_design(self, design: TargetsDevice | str | Path) -> Self:
         """Choosing the design, which has to fit to the FPGA and the pins of the board
         :param design:      Template of a board, e.g. TargetsDevice.ENV5 or "env5" [Default: ENV6_MINI]. A Path is
-                            used as the folder of an own design with the module TOP_MODULE, test_dut.v and the constraints
+                            used as the folder of an own design with the module TOP_MODULE, test_dut.v and the constraints.
+                            A relative one belongs to the project (get_path_to_project()), e.g. Path("designs")
         :raises ValueError: If the template is unknown or the folder has no test_dut.v
         """
         if isinstance(design, Path):
+            design = get_path_to_project() / design
             if not (design / "test_dut.v").is_file():
                 raise ValueError(f"{design} is not a design, it has no test_dut.v")
         else:
@@ -146,8 +148,10 @@ class HardwareTestFixture:
         return self._jobs
 
     def add_srcs(self, *srcs: str | Path) -> Self:
-        """Adding Verilog files to the design (e.g. skeletons and the modules used by them)"""
-        self._srcs.extend(Path(src) for src in srcs)
+        """Adding files to the design. After add_skeleton() they are saved in the folder of this skeleton, otherwise in
+        "dut". A file with the name of a file of the design replaces it, e.g. test_dut.v"""
+        target = self._skeletons[-1][2] if self._skeletons else self._srcs
+        target.extend(Path(src) for src in srcs)
         self._bitstream = None
         return self
 
@@ -158,7 +162,8 @@ class HardwareTestFixture:
 
         The DUTs get the slots behind the ones of the template (echo in slot 0) in the order of the calls, the first
         added one has slot 1. The skeletons of the template need their DUT module (marked with "JUST REPLACE HERE"),
-        its Verilog files are added with add_srcs().
+        its Verilog files are added with add_srcs() afterwards. Each skeleton has its own folder with these files,
+        named by its slot like the echo (00_echo), e.g. 01_mult. So update_skeleton_ids() works with this folder.
         :param kind:        Type of a skeleton of the template, e.g. TargetsSkeleton.MULT
                             or "mult". A Path is used as the file of an own skeleton
         :param parameters:  Parameters of this instance (BITWIDTH_SYS and BITWIDTH_ADR are set automatically)
@@ -167,7 +172,7 @@ class HardwareTestFixture:
         if not isinstance(kind, Path):
             name = TargetsSkeleton(kind).value  # raises ValueError for an unknown type
             kind = _get_template_path() / "skeleton" / f"skeleton_{name}.v"
-        self._skeletons.append((kind, dict(parameters or {})))
+        self._skeletons.append((kind, dict(parameters or {}), []))
         self._bitstream = None
         return self
 
@@ -192,22 +197,34 @@ class HardwareTestFixture:
             _copy_folder(self._design, self.design_dir)
         else:
             _copy_template(self._design, self.design_dir)
-        for src in [*self._srcs, *(file for file, _ in self._skeletons)]:
-            # A file of the template with the same name (e.g. the echo skeleton) is replaced, not duplicated
-            target = next(self.design_dir.rglob(src.name), self.design_dir / "dut" / src.name)
-            target.parent.mkdir(exist_ok=True)
-            copyfile(src, target)
+        # Files with the name of a file of the design replace it, before the skeletons are added to test_dut.v
+        existing = {file.name: file for file in self.design_dir.rglob("*") if file.is_file()}
+        added = [*self._srcs, *(src for file, _, srcs in self._skeletons for src in (file, *srcs))]
+        for src in added:
+            if src.name in existing:
+                copyfile(src, existing[src.name])
+        self._add_files([src for src in self._srcs if src.name not in existing], "dut")
+        for file, parameters, srcs in self._skeletons:
+            slot = add_skeleton_to_design(self.design_dir, file, parameters)
+            folder = f"{slot:02d}_{file.stem.removeprefix('skeleton_')}"
+            self._add_files([src for src in (file, *srcs) if src.name not in existing], folder)
         for file, name, value in self._parameters:
             _replace(
                 self.design_dir / file,
                 rf"(parameter\s+(?:integer\s+)?{re.escape(name)}\s*=\s*)[^,\n)]+",
                 rf"\g<1>{value}",
             )
-        for file, parameters in self._skeletons:
-            add_skeleton_to_design(self.design_dir, file, parameters)
         update_skeleton_ids(self.design_dir)
         self._design_id = calculate_verilog_hash(self.design_dir)
         return self.design_dir
+
+    def _add_files(self, srcs: list[Path], folder: str) -> None:
+        for src in srcs:
+            # The same file for two skeletons is only added once, otherwise its module would be defined twice
+            if any(src.read_bytes() == file.read_bytes() for file in self.design_dir.rglob(src.name)):
+                continue
+            (self.design_dir / folder).mkdir(exist_ok=True)
+            copyfile(src, self.design_dir / folder / src.name)
 
     def build(self) -> Path:
         """Creating the design and building its bitstream (once per design and test session)
@@ -252,6 +269,15 @@ class HardwareTestFixture:
         with self.board.connect() as device:
             return bench(device, **self._data)
 
+    def save(self, dest: Path) -> None:
+        """Copying the design, the bitstream and the logs of this test, done automatically if the test fails"""
+        for src, dst in (
+            (self.artifact_dir, dest),
+            (self._bitstream and self._bitstream.parent, dest / "build"),
+        ):
+            if src and src.is_dir():
+                copytree(src, dst, symlinks=True, dirs_exist_ok=True)
+
 
 def _replace(file: Path, pattern: str, value: str) -> None:
     text, count = re.subn(pattern, value, file.read_text())
@@ -269,6 +295,22 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+def _get_save_path(artifact_dir: Path) -> Path:
+    return get_path_to_project("build_hw") / artifact_dir.parent.name / artifact_dir.name
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Copying the files of a failed hardware test out of the temporary folder into the project"""
+    report = yield
+    fixture = getattr(item, "funcargs", {}).get("hardware_test_fixture")
+    if report.when == "call" and report.failed and isinstance(fixture, HardwareTestFixture):
+        path = _get_save_path(fixture.artifact_dir)
+        fixture.save(path)
+        report.sections.append(("Files of the hardware test", str(path)))
+    return report
+
+
 @pytest.fixture(scope="session")
 def hardware_bitstream_cache() -> dict[tuple, Path]:
     return {}
@@ -276,13 +318,17 @@ def hardware_bitstream_cache() -> dict[tuple, Path]:
 
 @pytest.fixture
 def hardware_test_fixture(
-    request: pytest.FixtureRequest, hardware_bitstream_cache: dict[tuple, Path]
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    hardware_bitstream_cache: dict[tuple, Path],
 ) -> HardwareTestFixture:
-    """HardwareTestFixture of one test, its files are in build_hw/<module>/<test> of the project"""
+    """HardwareTestFixture of one test, its files are in a temporary folder. Only if the test fails, they are copied
+    into build_hw/<module>/<test> of the project"""
     module = request.module.__name__.rsplit(".", maxsplit=1)[-1]
     name = re.sub(r"[^A-Za-z0-9_.-]+", "_", request.node.name).strip("_")
-    artifact_dir = get_path_to_project("build_hw") / module / name
-    rmtree(artifact_dir, ignore_errors=True)
+    artifact_dir = tmp_path_factory.getbasetemp() / "build_hw" / module / name
+    for path in (artifact_dir, _get_save_path(artifact_dir)):  # files of an earlier run
+        rmtree(path, ignore_errors=True)
     params = request.node.callspec.params if hasattr(request.node, "callspec") else {}
     return HardwareTestFixture(
         artifact_dir,

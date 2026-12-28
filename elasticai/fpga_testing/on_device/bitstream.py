@@ -7,6 +7,8 @@ from pathlib import Path
 from time import monotonic, sleep
 from typing import Any
 
+from elasticai.fpga_testing import get_path_to_project
+
 TOP_MODULE = "TOP_MODULE"
 BITSTREAM_JOBS = ("oss", "vivado")
 _CLOCK_PORT = "CLK_SYS"
@@ -90,7 +92,9 @@ def _build_with_vivado(design_dir: Path, build_dir: Path, part: str, freq: float
     runner = VivadoJobs()
     if runner.start().wait() != 0:
         raise RuntimeError("The Vivado runner did not start, check Docker and VIVADO_HOME")
-    name = f"hw_{sha1(str(build_dir.resolve()).encode()).hexdigest()[:12]}"
+    # Same name in each run (without the temporary folder), so a failed job is replaced and does not stay in the queue
+    test = [str(get_path_to_project()), *build_dir.parts[-3:]]
+    name = f"hw_{sha1('/'.join(test).encode()).hexdigest()[:12]}"
     runner.submit(
         name,
         design_dir.resolve(),

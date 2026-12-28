@@ -1,5 +1,6 @@
 import os
 import re
+import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +14,7 @@ from elasticai.fpga_testing.on_device import bitstream as bitstream_module
 from elasticai.fpga_testing.on_device.bitstream import build_bitstream
 from elasticai.fpga_testing.on_device.board import Env6MiniBoard
 from elasticai.fpga_testing.on_device.hardware_pytest import HardwareTestFixture
+from elasticai.fpga_testing.verilog_hash import update_skeleton_ids
 
 
 @pytest.fixture
@@ -77,6 +79,14 @@ def test_own_design_folder_is_copied(folder: Path) -> None:
     design = HardwareTestFixture(folder / "test").set_design(own).create_design()
     assert (design / "extra.v").is_file() and (design / "io.xdc").is_file()
     assert (own / "test_dut.v").read_text() == text  # the original stays as it is
+
+
+def test_relative_design_belongs_to_the_project(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (folder / "pyproject.toml").write_text("")
+    HardwareTestFixture(folder).create_design()  # creates the folder "designs"
+    monkeypatch.chdir(folder)
+    fixture = HardwareTestFixture(folder / "test").set_design(Path("designs"))
+    assert (fixture.create_design() / "test_dut.v").is_file()
 
 
 def test_set_board_with_design(folder: Path) -> None:
@@ -165,6 +175,40 @@ def test_change_after_build_needs_a_new_build(folder: Path) -> None:
     fixture.set_parameter("TEST_ENV_ADR_WIDTH", 7)
     with pytest.raises(ValueError, match="call build"):
         fixture.run(lambda device: None)
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_files_are_only_saved_if_the_test_fails(folder: Path, failed: bool) -> None:
+    (folder / "pyproject.toml").write_text("")
+    (folder / "design_test.py").write_text(
+        'pytest_plugins = ["elasticai.fpga_testing.on_device.hardware_pytest"]\n\n\n'
+        "def test_design(hardware_test_fixture):\n"
+        "    hardware_test_fixture.create_design()\n"
+        f"    assert not {failed}\n"
+    )
+    saved = folder / "build_hw" / "design_test" / "test_design"
+    saved.mkdir(parents=True)
+    (saved / "old.txt").touch()  # of an earlier run
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "design_test.py", "-p", "no:cacheprovider"],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == failed, result.stdout
+    assert (saved / "designs" / "test_dut.v").is_file() == failed
+    assert (str(saved) in result.stdout) == failed
+    assert not (saved / "old.txt").exists()
+
+
+def test_saved_files_contain_the_bitstream_of_another_test(folder: Path) -> None:
+    cache: dict[tuple, Path] = {}
+    HardwareTestFixture(folder / "a", builder=FakeBuilder(), cache=cache).build()
+    second = HardwareTestFixture(folder / "b", builder=FakeBuilder(), cache=cache)
+    second.build()
+    second.save(folder / "saved")
+    assert (folder / "saved" / "build" / "TOP_MODULE.bin").is_file()
+    assert (folder / "saved" / "designs" / "test_dut.v").is_file()
 
 
 @pytest.mark.parametrize("value", [5])
@@ -429,7 +473,10 @@ def test_add_skeleton(folder: Path) -> None:
     assert ".OFFSET(1)" in test_dut
     assert test_dut.rstrip().endswith("endmodule")
     # The skeleton got an ID
-    assert "SKELETON_ID = 64'h0000_0000_0000_0000" not in (design / "dut" / skeleton.name).read_text()
+    assert (
+        "SKELETON_ID = 64'h0000_0000_0000_0000"
+        not in next(design.glob("01_*")).joinpath(skeleton.name).read_text()
+    )
 
 
 def test_add_skeleton_of_the_template_is_not_duplicated(folder: Path) -> None:
@@ -461,8 +508,49 @@ def test_add_skeleton_with_unknown_parameter(folder: Path) -> None:
 @pytest.mark.parametrize("kind", list(TargetsSkeleton))
 def test_add_skeleton_by_type(folder: Path, kind: TargetsSkeleton) -> None:
     design = HardwareTestFixture(folder).add_skeleton(kind).create_design()
-    assert (design / "dut" / f"skeleton_{kind.value}.v").is_file()
+    assert (design / f"01_{kind.value}" / f"skeleton_{kind.value}.v").is_file()
     assert ") DUT_01 (" in (design / "test_dut.v").read_text()
+
+
+def test_each_skeleton_has_a_folder_with_its_files(folder: Path) -> None:
+    for name in ("other", "mult_signed", "mac", "shared"):
+        (folder / f"{name}.v").write_text(f"module {name.upper()}(); endmodule\n")
+    test_dut = HardwareTestFixture(folder / "template").create_design() / "test_dut.v"
+    test_dut.write_text("// own\n" + test_dut.read_text())
+
+    fixture = HardwareTestFixture(folder / "test").add_srcs(folder / "other.v")
+    fixture.add_skeleton("mult").add_srcs(folder / "mult_signed.v", folder / "shared.v")
+    fixture.add_skeleton("mac").add_srcs(folder / "mac.v", folder / "shared.v", test_dut)
+    design = fixture.create_design()
+    files = {
+        path.name: sorted(file.name for file in path.iterdir())
+        for path in design.iterdir()
+        if path.is_dir()
+    }
+    assert files == {
+        "00_echo": ["skeleton_echo.v"],
+        "dut": ["other.v"],
+        "01_mult": ["mult_signed.v", "shared.v", "skeleton_mult.v"],
+        "02_mac": ["mac.v", "skeleton_mac.v"],  # shared.v is already part of the design
+    }
+    # test_dut.v is replaced before the skeletons are added
+    text = (design / "test_dut.v").read_text()
+    assert text.startswith("// own") and "NUM_DUT = 3;" in text and ") DUT_02 (" in text
+
+
+def test_id_of_the_folder_is_the_one_of_the_design(folder: Path) -> None:
+    module = folder / "mult_signed.v"
+    ids = []
+    for code in ("assign a = 1;", "assign a = 0;"):
+        module.write_text(f"module MULT_SIGNED(); wire a; {code} endmodule\n")
+        design = (
+            HardwareTestFixture(folder / "test").add_skeleton("mult").add_srcs(module).create_design()
+        )
+        written = (design / "01_mult" / "skeleton_mult.v").read_text()
+        [dut_id] = update_skeleton_ids(design / "01_mult").values()
+        assert f"64'h{dut_id:016X}" in written
+        ids.append(dut_id)
+    assert ids[0] != ids[1]
 
 
 def test_add_skeleton_by_name_of_the_type(folder: Path) -> None:

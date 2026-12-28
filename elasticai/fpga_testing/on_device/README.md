@@ -50,9 +50,9 @@ All of them return the fixture, so the calls can be chained. After one of them `
 | Function | Effect |
 |----------|--------|
 | `add_skeleton(kind, parameters=None)` | Skeleton as further DUT, see below |
-| `add_srcs(file, ...)` | Further Verilog files, e.g. the modules used by a skeleton |
+| `add_srcs(file, ...)` | Further files, e.g. the modules used by the skeleton which was added before. A file with the same name as one of the design replaces it |
 | `set_parameter(name, value, file="top_module.v")` | Default of a `parameter` of a file of the design (not of a `localparam`) |
-| `set_design(design)` | Template of a board (`TargetsDevice`) or a `Path` with an own design [Default: `TargetsDevice.ENV6_MINI`] |
+| `set_design(design)` | Template of a board (`TargetsDevice`) or a `Path` with an own design, a relative one belongs to the project, e.g. `Path("designs")` [Default: `TargetsDevice.ENV6_MINI`] |
 | `set_board(board, design=None)` | Other board, a class derived from `HardwareBoard` [Default: `Env6MiniBoard`], optionally with its design |
 | `set_jobs("oss" \| "vivado")` | Job manager which builds the bitstream |
 
@@ -70,7 +70,7 @@ All of them return the fixture, so the calls can be chained. After one of them `
 | Attribute | Content |
 |-----------|---------|
 | `board`, `jobs` | Board and job manager of the test |
-| `artifact_dir` | `build_hw/<module>/<test>`, emptied at the start of each test |
+| `artifact_dir` | Temporary folder of the test. Only if the test fails, it is copied into `build_hw/<module>/<test>` of the project |
 | `design_dir` | Design of the test, created again by `create_design()` and `build()` |
 | `design_id` | Hash of the Verilog files (after `create_design()`) |
 
@@ -93,6 +93,11 @@ hardware_test_fixture.run(mult_bench)  # own testbench, which selects slot 1
 - These skeletons contain a placeholder for the DUT (marked with `JUST REPLACE HERE`). Its module is not part of this
   package and has to be added with `add_srcs()`, otherwise the build fails.
 - An own skeleton is given as `Path`. Its ports have to be the ones of the skeletons in `template/skeleton`.
+- Each skeleton gets its own folder, named by slot and type like `00_echo`: `01_mult` has the skeleton and all files of the
+  following `add_srcs()`. Files added before the first skeleton are in `dut`. A file which is used by two skeletons is only
+  in the folder of the first one, otherwise its module would be defined twice.
+- The ID (hash) of a skeleton only needs its folder: `update_skeleton_ids(hardware_test_fixture.design_dir / "01_mult")`.
+  With shared files use the complete `design_dir`.
 - The echo of the template has slot 0, the added skeletons get the slots 1, 2, ... in the order of the calls.
 - `BITWIDTH_SYS` and `BITWIDTH_ADR` are set from the test environment, other parameters keep their default.
 
@@ -182,17 +187,15 @@ part as `package` is needed (not included yet). Its constraints (`.xdc`) define 
 by all projects: the tests neither restart nor stop a running runner.
 
 ## Running the tests of the template on the env6-mini
-The file `template/env6_mini/env6_mini_hw_test.py` tests the ID, the echo, the status, the clock cycles and the reset. In a
-project it is created by `copy_design_files()` in the folder `tests` and tests the design of the folder `designs`. In a
-runtime it can be moved to `2_api`, then it tests `1_fpga/designs`. In this repository it tests the template. Requirements:
+The file `template/env6_mini/env6_mini_hw_test.py` tests the ID, the echo, the status, the clock cycles and the reset. It
+creates the design from the template in a temporary folder, the folder `designs` of a project is not used.
+`copy_design_files()` copies the file into the folder `tests`, in a runtime it can be moved to `2_api`. Requirements:
 - `make` and the OSS CAD Suite in `~/oss-cad-suite` (or `yosys`, `nextpnr-ice40` and `icepack` on the `PATH`)
 - the folder `2_api` of [elasticai.runtime.ENv6mini](https://github.com/es-ude/elasticai.runtime.ENv6mini) (package `api`)
 - an env6-mini on USB with a firmware with FPGA support
 
 ```bash
-uv sync
-PYTHONPATH=../elasticai.runtime.ENv6mini/2_api uv run --with psutil --with pylsl --with pyqtgraph --with pyqt6 \
-    pytest -m hardware elasticai/fpga_testing/template/env6_mini
+uv run --group hardware pytest env6_mini_hw_test.py  # in 2_api of the runtime
 ```
-Without the package `api` on the `PYTHONPATH` these tests are skipped. The folder of the project must not contain
+Without the package `api` these tests are skipped, e.g. in this repository. The folder of the project must not contain
 spaces (restriction of `make`).

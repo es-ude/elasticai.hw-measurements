@@ -22,6 +22,11 @@ class HardwareBoard(ABC):
     package: str
     freq: float
 
+    def check_connection(self) -> None:
+        """Called before a design is built, the test is skipped with this message if the board is missing
+        :raises ConnectionError:    If the board is not connected or its software is not installed
+        """
+
     @abstractmethod
     def flash(self, bitstream: Path) -> None:
         """Writing the bitstream into the board"""
@@ -50,6 +55,16 @@ class Env6MiniBoard(HardwareBoard):
     device: str = "UP5K"
     package: str = "sg48"
     freq: float = 25.0
+
+    def check_connection(self) -> None:
+        try:
+            from api._basics.interfaces.interface_serial import InterfaceSerial  # type: ignore
+        except ImportError as error:
+            raise ConnectionError(
+                "Package `api` of elasticai.runtime.ENv6mini is not installed"
+            ) from error
+        if not InterfaceSerial.is_device_available(self.host):
+            raise ConnectionError("No elasticAI.env6-mini is connected with USB")
 
     def flash(self, bitstream: Path) -> None:
         """Writing the bitstream into the flash of the FPGA, skipped if the flash already contains it

@@ -134,7 +134,7 @@ class StatusHandler(LoopbackHandler):
     def fpga_transfer_data(self, data: bytes) -> bytes:
         self.sent += data
         status = self.status.pop(0) if len(self.status) > 1 else self.status[0]
-        return bytes(4) + status.to_bytes(2, "big") + bytes(len(data) - 6)
+        return bytes(4) + status.to_bytes(2, "big") + bytes(max(0, len(data) - 6))
 
 
 def test_wait_until_ready_returns_the_last_status() -> None:
@@ -152,6 +152,21 @@ def test_read_data_removes_the_delayed_frame() -> None:
     assert dut.read_data(3, adr_start=2) == [0, 0, 0]
     protocol = dut._protocol
     assert handler.sent == b"".join(protocol.read(adr) for adr in (2, 3, 4)) + protocol.empty()
+
+
+def test_run_inference_writes_starts_waits_and_reads() -> None:
+    handler = StatusHandler(1, 1, 1, 2)  # write, start, busy, done
+    dut = InterfaceRunner(handler)
+    dut.run_inference([-1], num_outputs=2, is_signed=True)
+    protocol = dut._protocol
+    status = protocol.status_request(1)
+    read = protocol.read(0) + protocol.read(1) + protocol.empty()
+    assert handler.sent == protocol.write(0, 0xFFFF) + protocol.trigger() + 2 * status + read
+
+
+def test_run_inference_without_result() -> None:
+    with pytest.raises(RuntimeError, match="no result"):
+        InterfaceRunner(StatusHandler(0)).run_inference([1])
 
 
 def test_start_stop_and_write_data() -> None:

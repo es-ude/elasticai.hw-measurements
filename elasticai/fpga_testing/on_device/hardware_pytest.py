@@ -44,11 +44,16 @@ from elasticai.fpga_testing.copy_design import (
     _copy_template,
     _get_template_path,
 )
-from elasticai.fpga_testing.verilog_hash import calculate_verilog_hash, update_skeleton_ids
+from elasticai.fpga_testing.runner import InterfaceRunner
+from elasticai.fpga_testing.verilog_hash import (
+    calculate_verilog_hash,
+    read_skeleton_id,
+    update_skeleton_ids,
+)
 
 from .bitstream import BITSTREAM_JOBS, build_bitstream
 from .board import Env6MiniBoard, HardwareBoard
-from .skeleton import add_skeleton_to_design
+from .skeleton import add_skeleton_to_design, find_skeleton
 
 
 class HardwareTestFixture:
@@ -57,8 +62,8 @@ class HardwareTestFixture:
     The testbench is a function `bench(device, **data)`. `device` is the opened InterfaceRunner of the board, `data`
     are the parameters of `pytest.mark.parametrize` and the values of `write()`.
 
-    The board compares the content of its flash with the bitstream before the testbench starts, so a test never runs on an
-    old bitstream. Each design (design_id: hash of its Verilog files) is only built once.
+    The board compares the content of its flash with the bitstream and the ID of each skeleton before the testbench starts,
+    so a test never runs on an old bitstream. Without a board the test is skipped by build(). Each design (design_id: hash of its Verilog files) is only built once.
     """
 
     def __init__(
@@ -88,6 +93,7 @@ class HardwareTestFixture:
         self._skeletons: list[tuple[Path, dict[str, int], list[Path]]] = []
         self._bitstream: Path | None = None
         self._design_id: int | None = None
+        self._skeleton_ids: dict[int, int] = {}
         self.set_jobs(jobs)
 
     @property
@@ -97,6 +103,14 @@ class HardwareTestFixture:
     @property
     def design_dir(self) -> Path:
         return self._artifact_dir / "designs"
+
+    @property
+    def result_dir(self) -> Path:
+        """Folder build_hw/<module>/<test> of the project for measured data and figures, kept until the next run of this
+        test. If the test fails, its design and bitstream are saved there as well"""
+        path = _get_save_path(self._artifact_dir)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     @property
     def design_id(self) -> int:
@@ -165,14 +179,18 @@ class HardwareTestFixture:
         its Verilog files are added with add_srcs() afterwards. Each skeleton has its own folder with these files,
         named by its slot like the echo (00_echo), e.g. 01_mult. So update_skeleton_ids() works with this folder.
         :param kind:        Type of a skeleton of the template, e.g. TargetsSkeleton.MULT
-                            or "mult". A Path is used as the file of an own skeleton
+                            or "mult". A Path is used as the file of an own skeleton, or as a folder with one skeleton
+                            and all files which it needs, e.g. a generated design
         :param parameters:  Parameters of this instance (BITWIDTH_SYS and BITWIDTH_ADR are set automatically)
-        :raises ValueError: If the type is unknown
+        :raises ValueError: If the type is unknown or the folder has not exactly one skeleton
         """
-        if not isinstance(kind, Path):
+        srcs: list[Path] = []
+        if isinstance(kind, Path) and kind.is_dir():
+            kind, srcs = find_skeleton(kind)
+        elif not isinstance(kind, Path):
             name = TargetsSkeleton(kind).value  # raises ValueError for an unknown type
             kind = _get_template_path() / "skeleton" / f"skeleton_{name}.v"
-        self._skeletons.append((kind, dict(parameters or {}), []))
+        self._skeletons.append((kind, dict(parameters or {}), srcs))
         self._bitstream = None
         return self
 
@@ -204,8 +222,10 @@ class HardwareTestFixture:
             if src.name in existing:
                 copyfile(src, existing[src.name])
         self._add_files([src for src in self._srcs if src.name not in existing], "dut")
+        slots = {}
         for file, parameters, srcs in self._skeletons:
             slot = add_skeleton_to_design(self.design_dir, file, parameters)
+            slots[slot] = file.name
             folder = f"{slot:02d}_{file.stem.removeprefix('skeleton_')}"
             self._add_files([src for src in (file, *srcs) if src.name not in existing], folder)
         for file, name, value in self._parameters:
@@ -216,7 +236,19 @@ class HardwareTestFixture:
             )
         update_skeleton_ids(self.design_dir)
         self._design_id = calculate_verilog_hash(self.design_dir)
+        self._skeleton_ids = self._read_skeleton_ids(slots)
         return self.design_dir
+
+    def _read_skeleton_ids(self, slots: dict[int, str]) -> dict[int, int]:
+        """ID of the skeleton in each slot: folders with the number of their slot (00_echo) and the added skeletons"""
+        files = {
+            int(file.relative_to(self.design_dir).parts[0][:2]): file
+            for file in self.design_dir.glob("[0-9][0-9]_*/**/*.*v")
+            if read_skeleton_id(file) is not None
+        }
+        files |= {slot: next(self.design_dir.rglob(name)) for slot, name in slots.items()}
+        ids = {slot: read_skeleton_id(file) for slot, file in sorted(files.items())}
+        return {slot: dut_id for slot, dut_id in ids.items() if dut_id is not None}
 
     def _add_files(self, srcs: list[Path], folder: str) -> None:
         for src in srcs:
@@ -230,8 +262,12 @@ class HardwareTestFixture:
         """Creating the design and building its bitstream (once per design and test session)
         :return:    Path to the bitstream
         """
-        self.create_design()
         board = self.board
+        try:
+            board.check_connection()
+        except ConnectionError as error:
+            pytest.skip(str(error))
+        self.create_design()
         # design_id covers the Verilog files, the other files (constraints) are part of the key by their content
         others = sorted(
             f for f in self.design_dir.rglob("*") if f.is_file() and f.suffix not in (".v", ".sv")
@@ -257,17 +293,24 @@ class HardwareTestFixture:
         return self._bitstream
 
     def run(self, bench: Callable[..., Any]) -> Any:
-        """Flashing the bitstream of build() and running the testbench on the board
+        """Flashing the bitstream of build(), checking the IDs of the DUTs and running the testbench on the board
         :param bench:   Function bench(device, **data)
         :return:        Return value of the testbench
         :raises ValueError:    If there is no bitstream of the current design, call build() first
-        :raises RuntimeError:  If the bitstream could not be written into the board
+        :raises RuntimeError:  If the bitstream could not be written into the board or another design is running
         """
         if self._bitstream is None:
             raise ValueError("No bitstream of this design, call build() before run()")
         self.board.flash(self._bitstream)
         with self.board.connect() as device:
+            self._check_skeleton_ids(device)
             return bench(device, **self._data)
+
+    def _check_skeleton_ids(self, device: InterfaceRunner) -> None:
+        for slot, expected in self._skeleton_ids.items():
+            if (found := device.get_dut_config(slot).dut_id) != expected:
+                raise RuntimeError(f"Slot {slot} has the ID 0x{found:016X} instead of 0x{expected:016X}")
+        device.select_device_for_testing(0)  # as after the start of the FPGA
 
     def save(self, dest: Path) -> None:
         """Copying the design, the bitstream and the logs of this test, done automatically if the test fails"""
